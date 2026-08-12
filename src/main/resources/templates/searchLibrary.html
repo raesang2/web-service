@@ -161,6 +161,7 @@
 
         function searchBookByKeyword() {
             const keyword = document.getElementById('keyword').value.trim();
+
             if (!keyword) {
                 alert("검색어를 입력하세요.");
                 return;
@@ -168,11 +169,19 @@
 
             document.getElementById("loadingBar").style.display = "flex";
 
-            fetch(`/api/naverSearchBooks?query=${encodeURIComponent(keyword)}`)
-                .then(res => res.json())
+            fetch(`/api/kakaoSearchBooks?query=${encodeURIComponent(keyword)}`)
+                .then(res => {
+                    if (!res.ok) {
+                        throw new Error(`HTTP error! status: ${res.status}`);
+                    }
+
+                    return res.json();
+                })
                 .then(data => {
-                    const list = data; // List<NaverBookDto>
+
+                    const list = data;
                     const listArea = document.getElementById('bookListArea');
+
                     listArea.innerHTML = '';
 
                     if (!list || list.length === 0) {
@@ -182,22 +191,36 @@
                     }
 
                     list.forEach(book => {
+
                         const item = document.createElement('div');
                         item.className = 'book-item';
+
+                        // 카카오 authors는 배열
+                        const authors = Array.isArray(book.authors)
+                            ? book.authors.join(', ')
+                            : '';
+
                         item.innerHTML = `
                             <div style="display: flex; gap: 10px; align-items: flex-start;">
-                                <img src="${book.image}" alt="도서 이미지" style="width: 50px; height: auto; border: 1px solid #ccc;">
+                                <img
+                                    src="${book.thumbnail || ''}"
+                                    alt="도서 이미지"
+                                    style="width: 50px; height: auto; border: 1px solid #ccc;"
+                                >
+
                                 <div>
-                                    <strong>${book.title}</strong><br>
-                                    <span>저자: ${book.author}</span><br>
-                                    <span>ISBN: ${book.isbn}</span>
+                                    <strong>${book.title || ''}</strong><br>
+                                    <span>저자: ${authors}</span><br>
+                                    <span>ISBN: ${book.isbn || ''}</span>
                                 </div>
                             </div>
                         `;
+
                         item.addEventListener('click', () => {
                             document.getElementById('isbn').value = book.isbn;
                             closeBookModal();
                         });
+
                         listArea.appendChild(item);
                     });
 

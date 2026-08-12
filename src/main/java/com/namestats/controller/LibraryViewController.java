@@ -8,11 +8,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import com.namestats.dto.KakaoBookDto;
 import com.namestats.dto.LibSearchRequest;
 import com.namestats.dto.LibraryResponse;
-import com.namestats.dto.NaverBookDto;
+import com.namestats.service.KakaoBookSearchService;
 import com.namestats.service.LibrarySearchService;
-import com.namestats.service.NaverBookSearchService;
 import com.namestats.service.RegionService;
 
 import lombok.RequiredArgsConstructor;
@@ -24,7 +24,7 @@ public class LibraryViewController {
 
 	private final RegionService regionService;
     private final LibrarySearchService librarySearchService;
-    private final NaverBookSearchService  naverBookSearchService ;
+    private final KakaoBookSearchService kakaoBookSearchService;
 
     @GetMapping("/searchLibraryPage")
     public String searchLibraryPage(Model model) {
@@ -105,20 +105,41 @@ public class LibraryViewController {
     }
 
 
+//    @GetMapping("/selectLibraryPage")
+//    public String selectLibraryPage(LibSearchRequest req, Model model) {
+//    	
+//    	List<LibraryResponse.LibWrapper> libraries = librarySearchService.searchAllLibraries(req);
+//    	
+//    	NaverBookDto naverBookDto = new NaverBookDto();
+//    	List<NaverBookDto> naverBookDtoList = naverBookSearchService.searchBookByQuery(req.getIsbn());
+//    	if(naverBookDtoList != null && !naverBookDtoList.isEmpty()) {
+//    		naverBookDto = naverBookDtoList.get(0);
+//    	}
+//    	
+//        model.addAttribute("libraries", libraries);
+//        model.addAttribute("isbn", req.getIsbn());
+//        model.addAttribute("book", naverBookDto);
+//        return "libraryTableFragment";
+//    }
     @GetMapping("/selectLibraryPage")
     public String selectLibraryPage(LibSearchRequest req, Model model) {
-    	
-    	List<LibraryResponse.LibWrapper> libraries = librarySearchService.searchAllLibraries(req);
-    	
-    	NaverBookDto naverBookDto = new NaverBookDto();
-    	List<NaverBookDto> naverBookDtoList = naverBookSearchService.searchBookByQuery(req.getIsbn());
-    	if(naverBookDtoList != null && !naverBookDtoList.isEmpty()) {
-    		naverBookDto = naverBookDtoList.get(0);
-    	}
-    	
+
+        List<LibraryResponse.LibWrapper> libraries =
+                librarySearchService.searchAllLibraries(req);
+
+        KakaoBookDto kakaoBookDto = new KakaoBookDto();
+
+        List<KakaoBookDto> kakaoBookDtoList =
+                kakaoBookSearchService.searchBookByQuery(req.getIsbn());
+
+        if (kakaoBookDtoList != null && !kakaoBookDtoList.isEmpty()) {
+            kakaoBookDto = kakaoBookDtoList.get(0);
+        }
+
         model.addAttribute("libraries", libraries);
         model.addAttribute("isbn", req.getIsbn());
-        model.addAttribute("book", naverBookDto);
+        model.addAttribute("book", kakaoBookDto);
+
         return "libraryTableFragment";
-    }
+    }    
 }

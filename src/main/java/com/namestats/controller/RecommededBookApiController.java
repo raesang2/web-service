@@ -8,9 +8,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.namestats.dto.NaverBookDto;
+import com.namestats.dto.KakaoBookDto;
+import com.namestats.service.KakaoBookSearchService;
 import com.namestats.service.KcisaRecommendedBookService;
-import com.namestats.service.NaverBookSearchService;
 import com.namestats.service.RecommendedBookExcelImportService;
 import com.namestats.vo.KcisaRecommendedBook;
 
@@ -24,7 +24,7 @@ public class RecommededBookApiController {
 	
     private final RecommendedBookExcelImportService recommendedBookExcelImportService;
     private final KcisaRecommendedBookService kcisaRecommendedBookService;
-    private final NaverBookSearchService naverBookSearchService;
+    private final KakaoBookSearchService kakaoBookSearchService;
     
     @GetMapping("/excel-import-recommendedbooks")
     public String excelImportRecommendedBooks() {
@@ -43,24 +43,29 @@ public class RecommededBookApiController {
             @RequestParam String title,
             @RequestParam String isbn) {
 
-    	// title로는 db에서 추천도서 정보 얻어옴
-    	KcisaRecommendedBook book = kcisaRecommendedBookService.searchKcisaBook(normalizeTitle(title));
-    	
-    	// isbn으로는 naver api로 이미지 주소 얻어옴
-    	List <NaverBookDto> bookList = naverBookSearchService.searchBookByQuery(isbn);
-    	
-    	// isbn으로 naver 조회 결과가 empty이면 title로 다시 한번 조회
-    	if(bookList.isEmpty()) {
-    		bookList = naverBookSearchService.searchBookByQuery(title);
-    	}
-    	
-    	if(!bookList.isEmpty()) {
-    		book.setImage(bookList.get(0).getImage());
-    	}
+        // title로 DB에서 추천도서 정보 조회
+        KcisaRecommendedBook book =
+                kcisaRecommendedBookService.searchKcisaBook(
+                        normalizeTitle(title)
+                );
+
+        // ISBN으로 카카오 API에서 도서 이미지 조회
+        List<KakaoBookDto> bookList =
+                kakaoBookSearchService.searchBookByQuery(isbn);
+
+        // ISBN으로 카카오 조회 결과가 없으면 title로 다시 조회
+        if (bookList.isEmpty()) {
+            bookList =
+                    kakaoBookSearchService.searchBookByQuery(title);
+        }
+
+        // 검색 결과가 있으면 카카오의 thumbnail을 이미지로 저장
+        if (!bookList.isEmpty()) {
+            book.setImage(bookList.get(0).getThumbnail());
+        }
 
         return ResponseEntity.ok(book);
     }
-    	
 	private String normalizeTitle(String title) {
 	    return title == null ? "" :
 	        title.trim()
