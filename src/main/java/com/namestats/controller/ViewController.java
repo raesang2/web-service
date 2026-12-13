@@ -308,4 +308,8 @@ public class ViewController {
 
         return "facilityList";
     }
+    @GetMapping("/ageTagPage")
+    public String ageTagPage() {
+        return "ageTag";
+    }    
 }
