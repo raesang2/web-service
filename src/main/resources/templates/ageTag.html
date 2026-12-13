@@ -1202,6 +1202,12 @@
                     peer.on('open', () => {
                         setNetIndicator(true);
                     });
+                    peer.on('disconnected', () => {
+                        setNetIndicator(false);
+                        if (peer && !peer.destroyed) {
+                            try { peer.reconnect(); } catch (_) {}
+                        }
+                    });
                     peer.on('connection', (conn) => {
                         conn.on('open', () => {
                             guestConns.set(conn.peer, conn);
@@ -1397,6 +1403,9 @@
 
             function connectToHostPeer() {
                 if (inLobby || joinedConfirmed || !peer || peer.destroyed) return;
+                if (peer.disconnected) {
+                    try { peer.reconnect(); } catch (_) {}
+                }
                 try {
                     if (hostConn) {
                         try { hostConn.close(); } catch (_) {}
