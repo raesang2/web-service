@@ -596,6 +596,34 @@
         let lastFrameTime = performance.now();
         let lastNetSyncTime = 0;
         let lastUiSyncTime = 0;
+        let lastSentInput = { x: 0, y: 0, at: 0 };
+        let wakeLockSentinel = null;
+        const remoteTargets = new Map();
+
+        async function requestScreenWakeLock() {
+            if (!('wakeLock' in navigator)) return;
+            try {
+                if (!wakeLockSentinel) {
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockSentinel.addEventListener('release', () => {
+                        wakeLockSentinel = null;
+                    });
+                }
+            } catch (_) {}
+        }
+
+        function releaseScreenWakeLock() {
+            if (wakeLockSentinel) {
+                try { wakeLockSentinel.release(); } catch (_) {}
+                wakeLockSentinel = null;
+            }
+        }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && !inLobby) {
+                requestScreenWakeLock();
+            }
+        });
 
         // =========================================================================
         // 4. DOM REFERENCES
@@ -1164,10 +1192,13 @@
                 camera.x = me.x;
                 camera.y = me.y;
             }
+            requestScreenWakeLock();
         }
 
         function returnToLobbyView() {
             cleanupNetwork();
+            releaseScreenWakeLock();
+            remoteTargets.clear();
             inLobby = true;
             roundOver = false;
             hudLayer.classList.add('hidden');
@@ -1269,18 +1300,38 @@
             return {
                 type: 'SNAPSHOT',
                 regionId: currentRegion.id,
-                roundTimeLeft,
+                roundTimeLeft: Math.round(roundTimeLeft * 10) / 10,
                 roundOver,
                 roundWinnerInfo,
-                players: Array.from(players.values()),
+                players: Array.from(players.values()).map(p => ({
+                    id: p.id,
+                    name: p.name,
+                    isBot: p.isBot,
+                    color: p.color,
+                    x: Math.round(p.x * 10) / 10,
+                    y: Math.round(p.y * 10) / 10,
+                    age: p.age,
+                    groupId: p.groupId,
+                    skateTimer: Math.round(p.skateTimer * 10) / 10,
+                    invulnTimer: Math.round(p.invulnTimer * 10) / 10,
+                    dead: p.dead,
+                    respawnTimer: Math.round(p.respawnTimer * 10) / 10,
+                    duelId: p.duelId
+                })),
                 groups: Array.from(groups.values()),
-                items,
+                items: items.map(it => ({
+                    id: it.id,
+                    type: it.type,
+                    x: Math.round(it.x),
+                    y: Math.round(it.y)
+                })),
                 duels: Array.from(activeDuels.values())
             };
         }
 
         function broadcastSnapshot() {
             if (!isHost) return;
+            if (!bcChannel && guestConns.size === 0) return;
             const snap = buildSnapshotMessage();
             if (bcChannel) {
                 try { bcChannel.postMessage(snap); } catch (_) {}
@@ -1311,8 +1362,40 @@
             }
 
             const nextPlayers = new Map();
-            for (const p of (snap.players || [])) {
-                nextPlayers.set(p.id, p);
+            const seenIds = new Set();
+            for (const sp of (snap.players || [])) {
+                seenIds.add(sp.id);
+                const existing = players.get(sp.id);
+                if (existing) {
+                    if (sp.id === myId) {
+                        const errDist = Math.hypot(sp.x - existing.x, sp.y - existing.y);
+                        if (errDist > 110 || sp.dead || existing.dead) {
+                            existing.x = sp.x;
+                            existing.y = sp.y;
+                        } else {
+                            existing.x += (sp.x - existing.x) * 0.25;
+                            existing.y += (sp.y - existing.y) * 0.25;
+                        }
+                    } else {
+                        remoteTargets.set(sp.id, { x: sp.x, y: sp.y });
+                    }
+                    existing.name = sp.name;
+                    existing.color = sp.color;
+                    existing.age = sp.age;
+                    existing.groupId = sp.groupId;
+                    existing.skateTimer = sp.skateTimer;
+                    existing.invulnTimer = sp.invulnTimer;
+                    existing.dead = sp.dead;
+                    existing.respawnTimer = sp.respawnTimer;
+                    existing.duelId = sp.duelId;
+                    nextPlayers.set(sp.id, existing);
+                } else {
+                    remoteTargets.set(sp.id, { x: sp.x, y: sp.y });
+                    nextPlayers.set(sp.id, { ...sp, inputX: 0, inputY: 0, bobOffset: 0 });
+                }
+            }
+            for (const oldId of remoteTargets.keys()) {
+                if (!seenIds.has(oldId)) remoteTargets.delete(oldId);
             }
             players = nextPlayers;
 
@@ -1322,7 +1405,11 @@
             }
             groups = nextGroups;
 
-            items = snap.items || [];
+            const oldItemOffsets = new Map(items.map(it => [it.id, it.bobOffset || 0]));
+            items = (snap.items || []).map(it => ({
+                ...it,
+                bobOffset: oldItemOffsets.has(it.id) ? oldItemOffsets.get(it.id) : Math.random() * Math.PI * 2
+            }));
 
             const nextDuels = new Map();
             for (const d of (snap.duels || [])) {
@@ -1567,7 +1654,7 @@
             }
 
             if (!isHost) {
-                // Guest local smooth prediction + input transmission
+                // Guest local smooth prediction + remote entity interpolation
                 if (me && !me.dead && !me.duelId) {
                     const tMod = getTerrainModifier(me.x, me.y, moveVec.x, moveVec.y, me.skateTimer > 0);
                     activeTerrainStatus = tMod.label ? tMod : null;
@@ -1580,6 +1667,15 @@
                     );
                     me.x = clamped.x;
                     me.y = clamped.y;
+                }
+                const lerpAlpha = Math.min(1, dt * 14);
+                for (const [pid, target] of remoteTargets) {
+                    if (pid === myId) continue;
+                    const rp = players.get(pid);
+                    if (rp) {
+                        rp.x += (target.x - rp.x) * lerpAlpha;
+                        rp.y += (target.y - rp.y) * lerpAlpha;
+                    }
                 }
                 return;
             }
@@ -2432,29 +2528,29 @@
             lastFrameTime = nowMs;
 
             updateSimulation(dt);
-            renderFrame(nowMs);
-
-            if (nowMs - lastUiSyncTime > 90) {
-                lastUiSyncTime = nowMs;
-                updateHUD();
-            }
-
-            if (!inLobby && nowMs - lastNetSyncTime > 55) {
+            const netInterval = isHost ? 85 : 65;
+            if (!inLobby && nowMs - lastNetSyncTime > netInterval) {
                 lastNetSyncTime = nowMs;
                 if (isHost) {
                     broadcastSnapshot();
                 } else {
                     const me = players.get(myId);
                     if (me) {
-                        const msg = {
-                            type: 'GUEST_INPUT',
-                            playerId: myId,
-                            name: me.name,
-                            inputX: me.inputX,
-                            inputY: me.inputY
-                        };
-                        if (hostConn && hostConn.open) hostConn.send(msg);
-                        if (bcChannel) bcChannel.postMessage(msg);
+                        const qx = Math.round(me.inputX * 100) / 100;
+                        const qy = Math.round(me.inputY * 100) / 100;
+                        const inputChanged = Math.abs(qx - lastSentInput.x) > 0.03 || Math.abs(qy - lastSentInput.y) > 0.03;
+                        if (inputChanged || nowMs - lastSentInput.at > 220) {
+                            lastSentInput = { x: qx, y: qy, at: nowMs };
+                            const msg = {
+                                type: 'GUEST_INPUT',
+                                playerId: myId,
+                                name: me.name,
+                                inputX: qx,
+                                inputY: qy
+                            };
+                            if (hostConn && hostConn.open) hostConn.send(msg);
+                            if (bcChannel) bcChannel.postMessage(msg);
+                        }
                     }
                 }
             }
