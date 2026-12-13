@@ -1191,7 +1191,14 @@
 
             if (typeof Peer !== 'undefined') {
                 try {
-                    peer = new Peer('agetag-' + code);
+                    peer = new Peer('agetag-' + code, {
+                        config: {
+                            iceServers: [
+                                { urls: 'stun:stun.l.google.com:19302' },
+                                { urls: 'stun:stun1.l.google.com:19302' }
+                            ]
+                        }
+                    });
                     peer.on('open', () => {
                         setNetIndicator(true);
                     });
@@ -1283,7 +1290,9 @@
             if (!snap || snap.type !== 'SNAPSHOT') return;
             if (snap.regionId && REGIONS[snap.regionId] && currentRegion.id !== snap.regionId) {
                 currentRegion = REGIONS[snap.regionId];
+                selectedLobbyRegionId = currentRegion.id;
                 worldPolygon = buildWorldPolygon(currentRegion);
+                document.getElementById('menuCurrentRegionLabel').textContent = `${currentRegion.name} · #${roomCode}`;
             }
             roundTimeLeft = typeof snap.roundTimeLeft === 'number' ? snap.roundTimeLeft : roundTimeLeft;
             const wasRoundOver = roundOver;
@@ -1371,6 +1380,8 @@
             players.set(myId, me);
 
             let joinedConfirmed = false;
+            let retryCount = 0;
+            const maxRetries = 5;
 
             if (typeof BroadcastChannel !== 'undefined') {
                 bcChannel = new BroadcastChannel('agetag_room_' + code);
@@ -1384,33 +1395,66 @@
                 bcChannel.postMessage({ type: 'JOIN_REQ', playerId: myId, name: nick });
             }
 
-            if (typeof Peer !== 'undefined') {
+            function connectToHostPeer() {
+                if (inLobby || joinedConfirmed || !peer || peer.destroyed) return;
                 try {
-                    peer = new Peer();
-                    peer.on('open', () => {
-                        const conn = peer.connect('agetag-' + code, { reliable: true });
-                        hostConn = conn;
-                        conn.on('open', () => {
+                    if (hostConn) {
+                        try { hostConn.close(); } catch (_) {}
+                    }
+                    const conn = peer.connect('agetag-' + code, { reliable: true });
+                    hostConn = conn;
+                    conn.on('open', () => {
+                        joinedConfirmed = true;
+                        retryCount = 0;
+                        setNetIndicator(true);
+                        showToast(`✅ 방 #${code}에 연결되었습니다!`);
+                        conn.send({ type: 'JOIN_REQ', playerId: myId, name: nick });
+                    });
+                    conn.on('data', (data) => {
+                        if (data && data.type === 'SNAPSHOT') {
                             joinedConfirmed = true;
                             setNetIndicator(true);
-                            conn.send({ type: 'JOIN_REQ', playerId: myId, name: nick });
-                        });
-                        conn.on('data', (data) => {
-                            if (data && data.type === 'SNAPSHOT') {
-                                joinedConfirmed = true;
-                                setNetIndicator(true);
-                                applySnapshot(data);
-                            }
-                        });
-                        conn.on('close', () => {
-                            setNetIndicator(false);
-                            showToast('방장과의 연결이 종료되었습니다.');
-                        });
+                            applySnapshot(data);
+                        }
                     });
-                    peer.on('error', () => {
-                        if (!joinedConfirmed) {
-                            showToast('방을 찾지 못해 새 호스트 방으로 전환합니다.');
-                            hostRoomImmediate(fallbackRegionId || selectedLobbyRegionId, code);
+                    conn.on('close', () => {
+                        setNetIndicator(false);
+                        if (!inLobby && !joinedConfirmed && retryCount < maxRetries) {
+                            retryCount += 1;
+                            setTimeout(connectToHostPeer, 1200);
+                        }
+                    });
+                    conn.on('error', () => {
+                        setNetIndicator(false);
+                        if (!inLobby && !joinedConfirmed && retryCount < maxRetries) {
+                            retryCount += 1;
+                            setTimeout(connectToHostPeer, 1200);
+                        }
+                    });
+                } catch (_) {}
+            }
+
+            if (typeof Peer !== 'undefined') {
+                try {
+                    peer = new Peer(undefined, {
+                        config: {
+                            iceServers: [
+                                { urls: 'stun:stun.l.google.com:19302' },
+                                { urls: 'stun:stun1.l.google.com:19302' }
+                            ]
+                        }
+                    });
+                    peer.on('open', () => {
+                        connectToHostPeer();
+                    });
+                    peer.on('error', (err) => {
+                        setNetIndicator(false);
+                        if (!joinedConfirmed && retryCount < maxRetries) {
+                            retryCount += 1;
+                            showToast(`방 #${code} 연결 재시도 중 (${retryCount}/${maxRetries})...`);
+                            setTimeout(connectToHostPeer, 1200);
+                        } else if (!joinedConfirmed) {
+                            showToast(`방 #${code}을 찾지 못했습니다. 방 코드와 방장 접속 상태를 확인해주세요.`);
                         }
                     });
                 } catch (_) {}
