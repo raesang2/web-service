@@ -1,2821 +1,1084 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>나이먹기 온라인 - kkidslife.com</title>
-    <!-- Fonts for crisp Korean UI and playful display headers -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jua&display=swap" rel="stylesheet">
-    <!-- PeerJS for P2P multiplayer connections -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    <style>
-        /* Reset and mobile-first full-viewport rules */
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            -webkit-tap-highlight-color: transparent;
-        }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>나이먹기 온라인 | kkidslife.com</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: rgba(15, 23, 42, 0.88);
+      --panel-border: rgba(148, 163, 184, 0.22);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #fbbf24;
+      --danger: #fb7185;
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
 
-        html, body {
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background-color: #0b1120;
-            color: #f8fafc;
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
-            touch-action: none;
-            user-select: none;
-        }
+    /* Lobby Overlay */
+    #lobby {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at top, rgba(56, 189, 248, 0.16), rgba(11, 16, 32, 0.96) 65%);
+      overflow-y: auto;
+    }
+    .lobby-card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(12px);
+    }
+    .top-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .top-link:hover { color: var(--text); }
+    h1 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--panel-border);
+      background: rgba(2, 6, 23, 0.72);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #061021;
+      background: var(--accent);
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button.secondary {
+      background: rgba(148, 163, 184, 0.2);
+      color: var(--text);
+      border: 1px solid var(--panel-border);
+    }
+    button.gold { background: var(--accent-2); }
+    button.danger { background: var(--danger); color: #fff; }
+    .join-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .join-row input { text-transform: uppercase; letter-spacing: 0.08em; }
+    .rules-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .status-msg {
+      margin-top: 8px;
+      min-height: 18px;
+      font-size: 12px;
+      color: var(--accent-2);
+    }
 
-        .font-jua {
-            font-family: 'Jua', 'Inter', sans-serif;
-        }
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: none;
+    }
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-nowrap: nowrap;
+      white-space: nowrap;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 5px 10px;
+      pointer-events: auto;
+      font-size: 12px;
+    }
+    .hud-left button {
+      padding: 4px 8px;
+      font-size: 11px;
+      border-radius: 999px;
+    }
+    .hud-center {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .hud-right {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      padding: 6px 10px;
+      font-size: 11px;
+      min-width: 118px;
+      max-width: 165px;
+    }
+    .lb-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      line-height: 1.45;
+    }
+    .lb-row.me { color: var(--accent-2); font-weight: 700; }
 
-        /* Lobby Overlay */
-        #lobbyScreen {
-            position: fixed;
-            inset: 0;
-            z-index: 20;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 14px;
-            overflow-y: auto;
-            touch-action: pan-y;
-            background:
-                radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.18), transparent 45%),
-                radial-gradient(circle at 85% 80%, rgba(251, 191, 36, 0.16), transparent 45%),
-                #0b1120;
-        }
+    /* Bottom-right controls */
+    .hud-bottom-right {
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      z-index: 16;
+      display: none;
+      align-items: flex-end;
+      gap: 10px;
+      pointer-events: none;
+    }
+    #handBtn {
+      pointer-events: auto;
+      padding: 10px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #minimap {
+      width: 108px;
+      height: 108px;
+      border-radius: 16px;
+      background: rgba(2, 6, 23, 0.82);
+      border: 1px solid var(--panel-border);
+    }
 
-        .lobby-card {
-            width: 100%;
-            max-width: 440px;
-            background: rgba(15, 23, 42, 0.94);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            border-radius: 22px;
-            padding: 18px 20px;
-            box-shadow: 0 22px 50px rgba(0, 0, 0, 0.55);
-            backdrop-filter: blur(12px);
-        }
+    /* Dynamic Joystick */
+    #joystick {
+      position: fixed;
+      width: 116px;
+      height: 116px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      background: rgba(56, 189, 248, 0.08);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      display: none;
+      z-index: 14;
+    }
+    #joystickKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.72);
+      transform: translate(-50%, -50%);
+    }
 
-        .lobby-top-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 6px;
-        }
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 62px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--panel-border);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      display: none;
+      white-space: nowrap;
+    }
 
-        .back-site-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            color: #93c5fd;
-            text-decoration: none;
-            font-size: 13px;
-            font-weight: 700;
-            padding: 6px 10px;
-            border-radius: 10px;
-            background: rgba(30, 41, 59, 0.78);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            transition: background 0.15s ease, color 0.15s ease;
-        }
-
-        .back-site-link:hover,
-        .back-site-link:active {
-            background: rgba(51, 65, 85, 0.95);
-            color: #e0f2fe;
-        }
-
-        .lobby-title {
-            font-size: 30px;
-            line-height: 1.15;
-            text-align: center;
-            color: #fde047;
-            letter-spacing: -0.01em;
-            margin-bottom: 14px;
-        }
-
-        .form-group {
-            margin-bottom: 11px;
-        }
-
-        .form-label {
-            display: block;
-            font-size: 12px;
-            font-weight: 700;
-            color: #cbd5e1;
-            margin-bottom: 5px;
-        }
-
-        .form-control {
-            width: 100%;
-            padding: 10px 13px;
-            border-radius: 12px;
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            background: rgba(30, 41, 59, 0.88);
-            color: #f8fafc;
-            font-size: 14px;
-            font-weight: 600;
-            outline: none;
-            transition: border-color 0.15s ease;
-        }
-
-        .form-control:focus {
-            border-color: #38bdf8;
-        }
-
-        .btn-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-top: 12px;
-        }
-
-        .btn {
-            border: none;
-            border-radius: 13px;
-            padding: 12px 14px;
-            font-size: 14px;
-            font-weight: 800;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: transform 0.1s ease, filter 0.15s ease;
-        }
-
-        .btn:active {
-            transform: scale(0.98);
-        }
-
-        .btn-host {
-            background: linear-gradient(135deg, #38bdf8, #0284c7);
-            color: #082f49;
-        }
-
-        .btn-solo {
-            background: linear-gradient(135deg, #fbbf24, #d97706);
-            color: #271502;
-        }
-
-        .btn-join {
-            background: #22c55e;
-            color: #052e16;
-            padding: 10px 14px;
-            border-radius: 11px;
-            font-size: 13px;
-            font-weight: 800;
-            border: none;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .join-box {
-            display: flex;
-            gap: 8px;
-            margin-top: 11px;
-            padding-top: 11px;
-            border-top: 1px solid rgba(148, 163, 184, 0.16);
-        }
-
-        .join-input {
-            flex: 1;
-            min-width: 0;
-            padding: 10px 12px;
-            border-radius: 11px;
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            background: rgba(30, 41, 59, 0.88);
-            color: #f8fafc;
-            font-size: 13px;
-            font-weight: 700;
-            text-transform: uppercase;
-            outline: none;
-        }
-
-        .rules-box {
-            margin-top: 12px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            background: rgba(15, 23, 42, 0.78);
-            border: 1px solid rgba(148, 163, 184, 0.16);
-            font-size: 11.5px;
-            line-height: 1.55;
-            color: #cbd5e1;
-        }
-
-        #lobbyStatus {
-            margin-top: 8px;
-            min-height: 18px;
-            font-size: 12px;
-            font-weight: 700;
-            color: #fde047;
-            text-align: center;
-        }
-
-        /* Game Canvas & HUD */
-        #gameCanvas {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            display: none;
-            z-index: 1;
-        }
-
-        #hudOverlay {
-            position: fixed;
-            inset: 0;
-            z-index: 10;
-            display: none;
-            pointer-events: none;
-        }
-
-        .hud-top {
-            position: absolute;
-            top: 10px;
-            left: 10px;
-            right: 10px;
-            display: flex;
-            align-items: flex-start;
-            justify-content: space-between;
-            gap: 6px;
-        }
-
-        .hud-pill {
-            background: rgba(15, 23, 42, 0.86);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            border-radius: 12px;
-            backdrop-filter: blur(8px);
-            pointer-events: auto;
-        }
-
-        /* Single-row top-left bar: room code, copy button, leave button */
-        .hud-left-bar {
-            display: inline-flex;
-            align-items: center;
-            flex-wrap: nowrap;
-            gap: 5px;
-            padding: 5px 7px;
-            max-width: 44vw;
-            white-space: nowrap;
-        }
-
-        .hud-room-code {
-            font-size: 11px;
-            font-weight: 800;
-            color: #7dd3fc;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            max-width: 62px;
-        }
-
-        .hud-small-btn {
-            border: none;
-            border-radius: 7px;
-            padding: 4px 7px;
-            font-size: 11px;
-            font-weight: 800;
-            cursor: pointer;
-            line-height: 1.2;
-            flex-shrink: 0;
-        }
-
-        .hud-copy-btn {
-            background: #38bdf8;
-            color: #082f49;
-        }
-
-        .hud-leave-btn {
-            background: rgba(51, 65, 85, 0.92);
-            color: #f1f5f9;
-            border: 1px solid rgba(148, 163, 184, 0.35);
-        }
-
-        /* Top-center timer + map terrain badge + target age */
-        .hud-center-box {
-            padding: 5px 10px;
-            border-radius: 12px;
-            background: rgba(15, 23, 42, 0.9);
-            border: 1px solid rgba(251, 191, 36, 0.38);
-            text-align: center;
-            flex-shrink: 0;
-            max-width: 40vw;
-        }
-
-        .hud-timer-main {
-            color: #fde047;
-            font-size: 12px;
-            font-weight: 800;
-            white-space: nowrap;
-        }
-
-        .hud-terrain-sub {
-            margin-top: 2px;
-            font-size: 10px;
-            font-weight: 700;
-            color: #bae6fd;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        /* Top-right compact leaderboard (top 4) */
-        .hud-leaderboard {
-            padding: 6px 9px;
-            font-size: 10.5px;
-            line-height: 1.36;
-            color: #e2e8f0;
-            max-width: 31vw;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-        }
-
-        /* Toast Banner */
-        #toastBanner {
-            position: fixed;
-            top: 64px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 15;
-            padding: 7px 14px;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.94);
-            border: 1px solid rgba(250, 204, 21, 0.5);
-            color: #fef08a;
-            font-size: 12px;
-            font-weight: 800;
-            white-space: nowrap;
-            max-width: 92vw;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            opacity: 0;
-            transition: opacity 0.2s ease;
-            pointer-events: none;
-        }
-
-        #toastBanner.show {
-            opacity: 1;
-        }
-
-        /* Dynamic Joystick anchored where user presses/touches */
-        #dynamicJoystick {
-            position: fixed;
-            width: 112px;
-            height: 112px;
-            margin-left: -56px;
-            margin-top: -56px;
-            border-radius: 50%;
-            background: rgba(148, 163, 184, 0.16);
-            border: 2px solid rgba(226, 232, 240, 0.38);
-            display: none;
-            pointer-events: none;
-            z-index: 12;
-        }
-
-        #dynamicJoystickKnob {
-            position: absolute;
-            width: 44px;
-            height: 44px;
-            left: 50%;
-            top: 50%;
-            margin-left: -22px;
-            margin-top: -22px;
-            border-radius: 50%;
-            background: rgba(56, 189, 248, 0.86);
-            border: 2px solid #e0f2fe;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-        }
-
-        /* Interactive Rock-Paper-Scissors Modal Overlay */
-        #rpsModal {
-            position: fixed;
-            inset: 0;
-            z-index: 40;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            background: rgba(2, 6, 23, 0.72);
-            backdrop-filter: blur(6px);
-            pointer-events: auto;
-        }
-
-        .rps-card {
-            width: 100%;
-            max-width: 370px;
-            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-            border: 2px solid #facc15;
-            border-radius: 22px;
-            padding: 20px 18px;
-            text-align: center;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
-            animation: rpsPopIn 0.18s ease-out;
-        }
-
-        @keyframes rpsPopIn {
-            from {
-                transform: scale(0.9);
-                opacity: 0;
-            }
-            to {
-                transform: scale(1);
-                opacity: 1;
-            }
-        }
-
-        .rps-badge {
-            display: inline-block;
-            padding: 4px 11px;
-            border-radius: 999px;
-            background: rgba(250, 204, 21, 0.18);
-            border: 1px solid rgba(250, 204, 21, 0.45);
-            color: #fde047;
-            font-size: 11px;
-            font-weight: 800;
-            margin-bottom: 6px;
-        }
-
-        .rps-title {
-            font-size: 24px;
-            color: #ffffff;
-            margin-bottom: 4px;
-        }
-
-        .rps-opponent {
-            font-size: 13px;
-            font-weight: 700;
-            color: #93c5fd;
-            margin-bottom: 12px;
-        }
-
-        .rps-timer-track {
-            width: 100%;
-            height: 8px;
-            border-radius: 999px;
-            background: rgba(30, 41, 59, 0.95);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            overflow: hidden;
-            margin-bottom: 14px;
-        }
-
-        .rps-timer-bar {
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, #ef4444, #facc15, #4ade80);
-            transition: width 0.06s linear;
-        }
-
-        .rps-btn-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-        }
-
-        .rps-choice-btn {
-            border: 2px solid rgba(148, 163, 184, 0.35);
-            border-radius: 16px;
-            background: rgba(30, 41, 59, 0.95);
-            color: #f8fafc;
-            padding: 14px 8px;
-            cursor: pointer;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
-        }
-
-        .rps-choice-btn:active {
-            transform: scale(0.95);
-        }
-
-        .rps-choice-btn.selected {
-            border-color: #38bdf8;
-            background: rgba(14, 165, 233, 0.28);
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
-        }
-
-        .rps-choice-btn:disabled {
-            opacity: 0.7;
-            cursor: default;
-        }
-
-        .rps-emoji {
-            font-size: 32px;
-            line-height: 1;
-        }
-
-        .rps-label {
-            font-size: 13px;
-            font-weight: 800;
-        }
-
-        .rps-status-text {
-            margin-top: 13px;
-            min-height: 22px;
-            font-size: 13.5px;
-            font-weight: 800;
-            color: #fde047;
-        }
-
-        /* Result Modal */
-        #resultModal {
-            position: fixed;
-            inset: 0;
-            z-index: 30;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            background: rgba(2, 6, 23, 0.78);
-            backdrop-filter: blur(6px);
-        }
-
-        .result-card {
-            width: 100%;
-            max-width: 390px;
-            background: #0f172a;
-            border: 1px solid rgba(250, 204, 21, 0.35);
-            border-radius: 20px;
-            padding: 20px;
-            text-align: center;
-            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-        }
-
-        .winner-highlight {
-            margin-top: 10px;
-            padding: 9px 12px;
-            border-radius: 12px;
-            background: rgba(250, 204, 21, 0.14);
-            border: 1px solid rgba(250, 204, 21, 0.4);
-            color: #fde047;
-            font-size: 14px;
-            font-weight: 800;
-        }
-
-        .result-list {
-            margin-top: 12px;
-            text-align: left;
-            max-height: 210px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            font-size: 13px;
-        }
-
-        .result-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 7px 10px;
-            border-radius: 10px;
-            background: rgba(30, 41, 59, 0.72);
-        }
-
-        .result-actions {
-            display: flex;
-            gap: 10px;
-            margin-top: 16px;
-        }
-    </style>
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 360px;
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+    }
+    .rps-btns {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .rps-btns button {
+      padding: 14px 8px;
+      font-size: 16px;
+    }
+    .adfit-slot {
+      margin-top: 14px;
+      display: flex;
+      justify-content: center;
+      min-height: 50px;
+    }
+  </style>
+  <script type="text/javascript" src="//t1.daumcdn.net/kas/static/ba.min.js" async></script>
 </head>
 <body>
-    <!-- Lobby Screen -->
-    <div id="lobbyScreen">
-        <div class="lobby-card">
-            <div class="lobby-top-bar">
-                <a href="https://kkidslife.com" class="back-site-link">← kkidslife.com</a>
-            </div>
-            <!-- Title with no subtitle directly beneath -->
-            <h1 class="lobby-title font-jua">나이먹기 온라인</h1>
+  <canvas id="gameCanvas"></canvas>
 
-            <div class="form-group">
-                <label for="nicknameInput" class="form-label">닉네임</label>
-                <input id="nicknameInput" type="text" class="form-control" maxlength="12" placeholder="닉네임을 입력하세요" value="꼬마대장">
-            </div>
+  <!-- Joystick -->
+  <div id="joystick"><div id="joystickKnob"></div></div>
 
-            <div class="form-group">
-                <label for="regionSelect" class="form-label">대한민국 대표 지형 맵 (12곳)</label>
-                <select id="regionSelect" class="form-control">
-                    <option value="seoul">🏙️ 서울 (한강물길·남산언덕)</option>
-                    <option value="daejeon">🔬 대전 (갑천물길·과학부스트)</option>
-                    <option value="busan">🌊 부산 (광안리바다·해운대모래)</option>
-                    <option value="jeju">🍊 제주 (해안물길·한라오름)</option>
-                    <option value="jeonju">🏡 전주 (전주천물길·한옥마을)</option>
-                    <option value="gangneung">🌲 강릉 (경포해변·대관령고개)</option>
-                    <option value="suwon">🏰 수원 (광교호수·수원화성)</option>
-                    <option value="yongin">🎢 용인 (경안천물길·에버언덕)</option>
-                    <option value="goyang">🌷 고양 (일산호수·행주언덕)</option>
-                    <option value="incheon">⚓ 인천 (송도수로·서해해안)</option>
-                    <option value="pangyo">⚡ 성남판교 (탄천물길·테크밸리)</option>
-                    <option value="gyeongju">👑 경주 (보문호수·대릉원고분)</option>
-                </select>
-            </div>
+  <!-- Toast -->
+  <div id="toast"></div>
 
-            <div class="form-group">
-                <label for="targetAgeSelect" class="form-label">목표 나이 (도달 시 즉시 우승 · 시간 종료 시 최고 나이 우승)</label>
-                <select id="targetAgeSelect" class="form-control">
-                    <option value="15">15살 (빠른 승부)</option>
-                    <option value="20" selected>20살 (기본 추천)</option>
-                    <option value="30">30살 (치열한 접전)</option>
-                    <option value="50">50살 (장기전)</option>
-                </select>
-            </div>
-
-            <div class="btn-row">
-                <button type="button" id="createRoomBtn" class="btn btn-host">방 만들기</button>
-                <button type="button" id="soloPlayBtn" class="btn btn-solo">혼자하기</button>
-            </div>
-
-            <div class="join-box">
-                <input id="joinCodeInput" type="text" class="join-input" maxlength="10" placeholder="방 코드 입력">
-                <button type="button" id="joinRoomBtn" class="btn-join">입장</button>
-            </div>
-
-            <div class="rules-box">
-                <strong>🍲 떡국</strong>: 나이 +1~2살 (나이가 많을수록 이동 속도가 느려집니다)<br>
-                <strong>🛼 스케이트</strong>: 이동 속도 부스트 &amp; 지형 저항 완화<br>
-                <strong>⚔️ 나이 뺏기</strong>: 나이가 많은 쪽이 적은 쪽의 나이를 뺏어옵니다.<br>
-                <strong>✊✌️✋ 동갑 승부</strong>: 같은 나이끼리 만나면 <strong>가위바위보 팝업</strong>으로 승부!<br>
-                <strong>🏆 승리 조건</strong>: <strong>목표 나이</strong> 도달 즉시 우승, 시간 종료 시 <strong>최고 나이</strong> 우승!
-            </div>
-
-            <div id="lobbyStatus"></div>
-        </div>
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <span id="roomBadge">SOLO</span>
+        <button id="copyRoomBtn" class="secondary">복사</button>
+        <button id="leaveBtn" class="danger">나가기</button>
+      </div>
+      <div class="hud-center" id="centerHud">02:00 · 목표 30살 · 속도 100%</div>
+      <div class="hud-right" id="leaderboard"></div>
     </div>
+  </div>
 
-    <!-- Main Game Canvas -->
-    <canvas id="gameCanvas"></canvas>
+  <!-- Bottom Right HUD -->
+  <div class="hud-bottom-right" id="bottomRightHud">
+    <button id="handBtn" class="gold">🤝 손잡기</button>
+    <canvas id="minimap" width="108" height="108"></canvas>
+  </div>
 
-    <!-- Non-Overlapping Mobile-First HUD -->
-    <div id="hudOverlay">
-        <div class="hud-top">
-            <div class="hud-pill hud-left-bar">
-                <span id="hudRoomCode" class="hud-room-code">-</span>
-                <button type="button" id="copyInviteBtn" class="hud-small-btn hud-copy-btn">복사</button>
-                <button type="button" id="leaveRoomBtn" class="hud-small-btn hud-leave-btn">나가기</button>
-            </div>
+  <!-- Lobby -->
+  <div id="lobby">
+    <div class="lobby-card">
+      <a class="top-link" href="https://kkidslife.com">← kkidslife.com</a>
+      <h1>나이먹기 온라인</h1>
 
-            <div class="hud-center-box">
-                <div id="hudTimer" class="hud-timer-main">02:00 · 목표 20살</div>
-                <div id="hudTerrainBadge" class="hud-terrain-sub">서울 · 평지</div>
-            </div>
-
-            <div id="hudLeaderboard" class="hud-pill hud-leaderboard"></div>
+      <div class="field-grid">
+        <div>
+          <label for="nickname">닉네임</label>
+          <input id="nickname" type="text" maxlength="12" value="동네친구" />
         </div>
-
-        <div id="toastBanner"></div>
-
-        <!-- Dynamic Joystick positioned wherever user presses/touches -->
-        <div id="dynamicJoystick" aria-hidden="true">
-            <div id="dynamicJoystickKnob"></div>
+        <div>
+          <label for="mapSelect">지역 맵 (12곳)</label>
+          <select id="mapSelect"></select>
         </div>
+      </div>
+
+      <div class="field-grid">
+        <div>
+          <label for="targetAge">목표 나이</label>
+          <select id="targetAge">
+            <option value="15">15살 즉시 우승</option>
+            <option value="20">20살 즉시 우승</option>
+            <option value="30" selected>30살 즉시 우승</option>
+            <option value="50">50살 즉시 우승</option>
+          </select>
+        </div>
+        <div>
+          <label for="durationSelect">제한 시간</label>
+          <select id="durationSelect">
+            <option value="90">90초</option>
+            <option value="120" selected>120초</option>
+            <option value="180">180초</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="soloBtn" class="gold">혼자하기 (로컬 연습)</button>
+        <button id="createRoomBtn">방 만들기 (서버 중계)</button>
+      </div>
+
+      <div class="join-row">
+        <input id="roomCodeInput" type="text" maxlength="6" placeholder="방 코드 입력" />
+        <button id="joinRoomBtn" class="secondary">방 입장</button>
+      </div>
+
+      <div class="rules-box">
+        • <strong>나이 뺏기</strong>: 나이가 많으면 적은 상대의 나이를 뺏어옵니다.<br />
+        • <strong>동갑 승부</strong>: 같은 나이와 부딪히면 가위바위보 모달이 열립니다.<br />
+        • <strong>속도 &amp; 손잡기</strong>: 나이가 늘수록 느려지며, 손잡기 동의 시 합산 나이로 이동합니다.
+      </div>
+
+      <div class="status-msg" id="lobbyStatus"></div>
+
+      <!-- 카카오애드핏 로비 하단 슬롯 -->
+      <div class="adfit-slot">
+        <ins class="kakao_ad_area"
+             style="display:none;"
+             data-ad-unit="DAN-gdqhbpDZO9k2Tn99"
+             data-ad-width="320"
+             data-ad-height="50"></ins>
+      </div>
     </div>
+  </div>
 
-    <!-- Interactive Rock-Paper-Scissors Modal -->
-    <div id="rpsModal">
-        <div class="rps-card">
-            <div class="rps-badge">동갑 조우! 나이 뺏기 승부</div>
-            <h2 class="rps-title font-jua">동갑 조우! 가위바위보 승부!</h2>
-            <p id="rpsOpponentInfo" class="rps-opponent">상대: 철수 (5살)</p>
-
-            <div class="rps-timer-track">
-                <div id="rpsTimerBar" class="rps-timer-bar"></div>
-            </div>
-
-            <div class="rps-btn-grid">
-                <button type="button" id="rpsBtnScissors" class="rps-choice-btn" data-hand="0">
-                    <span class="rps-emoji">✌️</span>
-                    <span class="rps-label">가위</span>
-                </button>
-                <button type="button" id="rpsBtnRock" class="rps-choice-btn" data-hand="1">
-                    <span class="rps-emoji">✊</span>
-                    <span class="rps-label">바위</span>
-                </button>
-                <button type="button" id="rpsBtnPaper" class="rps-choice-btn" data-hand="2">
-                    <span class="rps-emoji">🖐️</span>
-                    <span class="rps-label">보</span>
-                </button>
-            </div>
-
-            <div id="rpsStatusText" class="rps-status-text">3.5초 안에 패를 선택하세요!</div>
-        </div>
+  <!-- RPS Modal -->
+  <div class="modal-backdrop" id="rpsModal">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px;">✌️ 동갑 가위바위보!</h3>
+      <div id="rpsDesc" style="font-size:13px; color:var(--muted);">상대와 승부 중...</div>
+      <div class="rps-btns">
+        <button data-rps="scissors">✌️<br/><span style="font-size:12px;">가위</span></button>
+        <button data-rps="rock">✊<br/><span style="font-size:12px;">바위</span></button>
+        <button data-rps="paper">🖐️<br/><span style="font-size:12px;">보</span></button>
+      </div>
     </div>
+  </div>
 
-    <!-- Round End Modal -->
-    <div id="resultModal">
-        <div class="result-card">
-            <h2 class="font-jua" style="font-size: 26px; color: #fde047;">🏆 라운드 종료!</h2>
-            <div id="winnerBanner" class="winner-highlight">👑 우승: -</div>
-            <p id="resultSubReason" style="margin-top: 6px; font-size: 12px; color: #94a3b8;"></p>
-            <div id="resultRankingList" class="result-list"></div>
-            <div class="result-actions">
-                <button type="button" id="restartRoundBtn" class="btn btn-host" style="flex: 1;">다시 시작</button>
-                <button type="button" id="backToLobbyBtn" class="btn btn-solo" style="flex: 1;">로비로</button>
-            </div>
-        </div>
+  <!-- Handshake Consent Modal -->
+  <div class="modal-backdrop" id="handModal">
+    <div class="modal-card">
+      <h3 style="margin:0 0 6px;">🤝 손잡기 요청</h3>
+      <div id="handDesc" style="font-size:13px; color:var(--muted);">함께 이동할까요?</div>
+      <div class="btn-row" style="margin-top:14px;">
+        <button id="handAcceptBtn" class="gold">수락</button>
+        <button id="handRejectBtn" class="secondary">거절</button>
+      </div>
     </div>
+  </div>
 
-    <script>
-        (function () {
-            'use strict';
+  <!-- Result Modal -->
+  <div class="modal-backdrop" id="resultModal">
+    <div class="modal-card">
+      <h2 id="resultTitle" style="margin:0 0 6px;">🏆 라운드 종료</h2>
+      <div id="resultReason" style="font-size:13px; color:var(--accent-2); margin-bottom:10px;"></div>
+      <div id="resultBoard" style="text-align:left; font-size:13px; margin-bottom:10px;"></div>
 
-            // =========================================================================
-            // 1. CONSTANTS & 12 KOREAN REGIONAL MAPS
-            // =========================================================================
-            const ROUND_DURATION_SEC = 120;
-            const WORLD_RADIUS = 1350;
-            const SNAPSHOT_INTERVAL_MS = 85;
-            const RPS_TIMEOUT_MS = 3500;
-            const CLASH_IMMUNITY_MS = 3000;
-            const PLAYER_COLORS = ['#38bdf8', '#f472b6', '#4ade80', '#fbbf24', '#c084fc', '#fb7185', '#2dd4bf', '#f97316'];
-            const BOT_NAMES = ['철수', '영희', '민준', '서연', '도윤', '지우', '하준'];
-            const HAND_LABELS = ['✌️ 가위', '✊ 바위', '🖐️ 보'];
+      <!-- 카카오애드핏 결과창 슬롯 -->
+      <div class="adfit-slot" style="margin:12px 0;">
+        <ins class="kakao_ad_area"
+             style="display:none;"
+             data-ad-unit="DAN-gdqhbpDZO9k2Tn99"
+             data-ad-width="320"
+             data-ad-height="50"></ins>
+      </div>
 
-            const REGIONS = {
-                seoul: {
-                    id: 'seoul',
-                    name: '서울',
-                    ground: '#162436',
-                    accent: '#38bdf8',
-                    riverY: 160,
-                    riverWidth: 190,
-                    riverFlowX: 75,
-                    riverLabel: '한강 물길',
-                    hill: { x: -340, y: -260, r: 340, label: '남산 언덕', slowMult: 0.78, skateMult: 0.96 },
-                    districtZone: { x: 360, y: -240, r: 240, label: '여의도·도심', speedMult: 1.12, skateMult: 1.24 },
-                    landmarks: [
-                        { type: 'bridge', x: -120, y: 160, w: 68, h: 215, label: '한강대교' },
-                        { type: 'bridge', x: 240, y: 160, w: 68, h: 215, label: '반포대교' },
-                        { type: 'building', x: 320, y: -290, w: 46, h: 58 },
-                        { type: 'building', x: 400, y: -250, w: 52, h: 68 },
-                        { type: 'building', x: 350, y: -180, w: 44, h: 48 }
-                    ]
-                },
-                daejeon: {
-                    id: 'daejeon',
-                    name: '대전',
-                    ground: '#172926',
-                    accent: '#34d399',
-                    riverY: -90,
-                    riverWidth: 165,
-                    riverFlowX: 65,
-                    riverLabel: '갑천 물길',
-                    hill: { x: 360, y: 240, r: 330, label: '계룡산 자락', slowMult: 0.80, skateMult: 0.97 },
-                    boostZone: { x: -320, y: -260, r: 235, label: '과학 부스트존', speedMult: 1.44, skateMult: 1.58 },
-                    landmarks: [
-                        { type: 'pad', x: -320, y: -260, r: 75 },
-                        { type: 'tower', x: -240, y: 170, label: '엑스포 타워' },
-                        { type: 'tree', x: 320, y: 190 },
-                        { type: 'tree', x: 420, y: 270 }
-                    ]
-                },
-                busan: {
-                    id: 'busan',
-                    name: '부산',
-                    ground: '#152538',
-                    accent: '#22d3ee',
-                    riverY: 360,
-                    riverWidth: 230,
-                    riverFlowX: -70,
-                    riverLabel: '광안리 해안',
-                    hill: { x: -260, y: -290, r: 350, label: '황령산 언덕', slowMult: 0.78, skateMult: 0.95 },
-                    sandZone: { x: 260, y: 140, r: 275, label: '해운대 모래', speedMult: 0.68, skateMult: 0.92 },
-                    landmarks: [
-                        { type: 'pier', x: -360, y: 360, w: 120, h: 36, label: '부산항 부두' },
-                        { type: 'island', x: 470, y: 390, r: 58, label: '오륙도' },
-                        { type: 'wave', x: 180, y: 360 },
-                        { type: 'wave', x: -40, y: 360 }
-                    ]
-                },
-                jeju: {
-                    id: 'jeju',
-                    name: '제주',
-                    ground: '#1c2620',
-                    accent: '#fb923c',
-                    riverY: 420,
-                    riverWidth: 210,
-                    riverFlowX: 60,
-                    riverLabel: '제주 해변물길',
-                    hill: { x: 120, y: -180, r: 370, label: '한라·오름', slowMult: 0.76, skateMult: 0.94 },
-                    basaltZone: { x: -370, y: 80, r: 240, label: '현무암 돌담', speedMult: 0.74, skateMult: 0.93 },
-                    landmarks: [
-                        { type: 'citrus', x: 340, y: -60, label: '감귤밭' },
-                        { type: 'citrus', x: 400, y: 10, label: '' },
-                        { type: 'rock', x: -410, y: 40 },
-                        { type: 'rock', x: -330, y: 130 },
-                        { type: 'rock', x: -430, y: 135 }
-                    ]
-                },
-                jeonju: {
-                    id: 'jeonju',
-                    name: '전주',
-                    ground: '#242318',
-                    accent: '#facc15',
-                    riverY: -180,
-                    riverWidth: 160,
-                    riverFlowX: 55,
-                    riverLabel: '전주천 물길',
-                    hill: { x: 310, y: 250, r: 320, label: '완산 언덕', slowMult: 0.80, skateMult: 0.96 },
-                    hanokZone: { x: -260, y: 150, r: 265, label: '한옥마을존', speedMult: 1.14, skateMult: 1.24 },
-                    landmarks: [
-                        { type: 'roof', x: -320, y: 110, w: 68, h: 42, label: '전통 한옥' },
-                        { type: 'roof', x: -210, y: 120, w: 68, h: 42, label: '' },
-                        { type: 'pond', x: -260, y: 220, r: 64, label: '덕진 연못' }
-                    ]
-                },
-                gangneung: {
-                    id: 'gangneung',
-                    name: '강릉',
-                    ground: '#14272c',
-                    accent: '#2dd4bf',
-                    riverY: 120,
-                    riverWidth: 185,
-                    riverFlowX: -65,
-                    riverLabel: '경포해변 물길',
-                    hill: { x: -360, y: -210, r: 360, label: '대관령 고개', slowMult: 0.75, skateMult: 0.95 },
-                    slipZone: { x: 320, y: -180, r: 250, label: '동해안 바람존', speedMult: 1.22, skateMult: 1.38 },
-                    landmarks: [
-                        { type: 'pine', x: -290, y: -150 },
-                        { type: 'pine', x: -430, y: -260 },
-                        { type: 'pine', x: -240, y: -280 }
-                    ]
-                },
-                suwon: {
-                    id: 'suwon',
-                    name: '수원',
-                    ground: '#192634',
-                    accent: '#60a5fa',
-                    riverY: -140,
-                    riverWidth: 175,
-                    riverFlowX: 60,
-                    riverLabel: '광교호수 물길',
-                    hill: { x: 290, y: 210, r: 330, label: '팔달산 언덕', slowMult: 0.80, skateMult: 0.96 },
-                    fortressZone: { x: -300, y: 160, r: 255, label: '수원화성 성곽', speedMult: 1.15, skateMult: 1.26 },
-                    landmarks: [
-                        { type: 'wall', x: -360, y: 110, w: 120, h: 22, label: '화성 성곽' },
-                        { type: 'wall', x: -240, y: 210, w: 120, h: 22, label: '' },
-                        { type: 'lakeCircle', x: 220, y: -140, r: 85, label: '광교호수' }
-                    ]
-                },
-                yongin: {
-                    id: 'yongin',
-                    name: '용인',
-                    ground: '#172a22',
-                    accent: '#4ade80',
-                    riverY: 140,
-                    riverWidth: 165,
-                    riverFlowX: -60,
-                    riverLabel: '경안천 물길',
-                    hill: { x: -310, y: -240, r: 350, label: '에버 언덕', slowMult: 0.77, skateMult: 0.95 },
-                    boostZone: { x: 330, y: -190, r: 245, label: '코스터 부스트', speedMult: 1.45, skateMult: 1.60 },
-                    landmarks: [
-                        { type: 'coaster', x: 330, y: -190, r: 95 },
-                        { type: 'tree', x: -260, y: -190 },
-                        { type: 'tree', x: -370, y: -270 }
-                    ]
-                },
-                goyang: {
-                    id: 'goyang',
-                    name: '고양',
-                    ground: '#241d2e',
-                    accent: '#f472b6',
-                    riverY: 210,
-                    riverWidth: 205,
-                    riverFlowX: 70,
-                    riverLabel: '행주 수변물길',
-                    hill: { x: -290, y: -230, r: 320, label: '행주산성 언덕', slowMult: 0.79, skateMult: 0.96 },
-                    lakeParkZone: { x: 260, y: -150, r: 270, label: '일산호수 순환', speedMult: 1.18, skateMult: 1.32 },
-                    landmarks: [
-                        { type: 'lakeCircle', x: 260, y: -150, r: 105, label: '일산호수' },
-                        { type: 'flower', x: 170, y: -80 },
-                        { type: 'flower', x: 350, y: -220 }
-                    ]
-                },
-                incheon: {
-                    id: 'incheon',
-                    name: '인천',
-                    ground: '#142336',
-                    accent: '#38bdf8',
-                    riverY: 320,
-                    riverWidth: 225,
-                    riverFlowX: -75,
-                    riverLabel: '서해 해안물길',
-                    hill: { x: 280, y: -250, r: 330, label: '문학산 언덕', slowMult: 0.80, skateMult: 0.96 },
-                    canalZone: { x: -310, y: -120, r: 255, label: '송도 수로존', speedMult: 1.15, skateMult: 1.28 },
-                    landmarks: [
-                        { type: 'canal', x: -310, y: -120, w: 150, h: 46, label: '센트럴 수로' },
-                        { type: 'building', x: -350, y: -210, w: 42, h: 52 },
-                        { type: 'building', x: -260, y: -210, w: 48, h: 60 }
-                    ]
-                },
-                pangyo: {
-                    id: 'pangyo',
-                    name: '성남판교',
-                    ground: '#152236',
-                    accent: '#38bdf8',
-                    riverY: 60,
-                    riverWidth: 170,
-                    riverFlowX: 80,
-                    riverLabel: '탄천 물길',
-                    hill: { x: -320, y: -240, r: 320, label: '청계·테크 언덕', slowMult: 0.80, skateMult: 0.96 },
-                    boostZone: { x: 340, y: -220, r: 240, label: '테크밸리 부스트', speedMult: 1.48, skateMult: 1.62 },
-                    landmarks: [
-                        { type: 'pad', x: 340, y: -220, r: 80 },
-                        { type: 'building', x: 280, y: -270, w: 46, h: 56 },
-                        { type: 'building', x: 390, y: -165, w: 50, h: 64 }
-                    ]
-                },
-                gyeongju: {
-                    id: 'gyeongju',
-                    name: '경주',
-                    ground: '#242016',
-                    accent: '#fbbf24',
-                    riverY: 180,
-                    riverWidth: 195,
-                    riverFlowX: 55,
-                    riverLabel: '보문호 물길',
-                    hill: { x: 260, y: -210, r: 360, label: '대릉원 고분', slowMult: 0.78, skateMult: 0.96 },
-                    relicZone: { x: -310, y: -140, r: 255, label: '첨성대 유적존', speedMult: 1.14, skateMult: 1.25 },
-                    landmarks: [
-                        { type: 'mound', x: 220, y: -240, r: 52, label: '고분' },
-                        { type: 'mound', x: 330, y: -170, r: 44, label: '' },
-                        { type: 'tower', x: -310, y: -140, label: '첨성대' }
-                    ]
-                }
-            };
+      <div class="btn-row">
+        <button id="replayBtn" class="gold">다시하기</button>
+        <button id="backLobbyBtn" class="secondary">로비로</button>
+      </div>
+    </div>
+  </div>
 
-            // =========================================================================
-            // 2. DOM ELEMENTS & RUNTIME STATE
-            // =========================================================================
-            const lobbyScreen = document.getElementById('lobbyScreen');
-            const gameCanvas = document.getElementById('gameCanvas');
-            const ctx = gameCanvas.getContext('2d');
-            const hudOverlay = document.getElementById('hudOverlay');
-            const rpsModal = document.getElementById('rpsModal');
-            const resultModal = document.getElementById('resultModal');
-            const lobbyStatusEl = document.getElementById('lobbyStatus');
-            const toastBanner = document.getElementById('toastBanner');
-            const dynamicJoystick = document.getElementById('dynamicJoystick');
-            const dynamicJoystickKnob = document.getElementById('dynamicJoystickKnob');
+  <script>
+    const WS_ENDPOINT = (() => {
+      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+        return `ws://${location.hostname}:3001`;
+      }
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${location.host}/ws/age-tag`;
+    })();
 
-            let peer = null;
-            let bcChannel = null;
-            const guestConns = new Map();
-            let hostConn = null;
-            let wakeLockSentinel = null;
+    const MAPS = [
+      { id: 'seoul', name: '서울', accent: '#60a5fa', zone: '한강 둔치' },
+      { id: 'daejeon', name: '대전', accent: '#34d399', zone: '갑천 공원' },
+      { id: 'busan', name: '부산', accent: '#38bdf8', zone: '해운대 백사장' },
+      { id: 'jeju', name: '제주', accent: '#2dd4bf', zone: '오름 초원' },
+      { id: 'jeonju', name: '전주', accent: '#f59e0b', zone: '한옥 마당' },
+      { id: 'gangneung', name: '강릉', accent: '#06b6d4', zone: '경포 호수' },
+      { id: 'suwon', name: '수원', accent: '#a78bfa', zone: '화성 광장' },
+      { id: 'yongin', name: '용인', accent: '#4ade80', zone: '기흥 호수' },
+      { id: 'goyang', name: '고양', accent: '#fb7185', zone: '일산 호수' },
+      { id: 'incheon', name: '인천', accent: '#3b82f6', zone: '송도 센트럴' },
+      { id: 'pangyo', name: '성남판교', accent: '#818cf8', zone: '탄천 산책로' },
+      { id: 'gyeongju', name: '경주', accent: '#fbbf24', zone: '대릉원 잔디' }
+    ];
 
-            let isHost = false;
-            let isSolo = false;
-            let myId = '';
-            let myNickname = '꼬마대장';
-            let roomCode = '';
-            let currentRegion = REGIONS.seoul;
-            let targetAge = 20;
-            let roundRemaining = ROUND_DURATION_SEC;
-            let roundEnded = false;
-            let winReason = '';
-            let winnerSummary = '';
+    const WORLD_RADIUS = 2450;
+    const BASE_SPEED = 215;
 
-            let players = {};
-            let remoteTargets = {};
-            let items = [];
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const minimap = document.getElementById('minimap');
+    const mctx = minimap.getContext('2d');
 
-            // Active interactive RPS state
-            let activeRpsDuel = null;
-            let rpsCloseTimer = null;
+    const mapSelect = document.getElementById('mapSelect');
+    MAPS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = `${m.name} (${m.zone})`;
+      mapSelect.appendChild(opt);
+    });
 
-            const keysPressed = new Set();
-            const joyState = {
-                active: false,
-                pointerId: null,
-                originX: 0,
-                originY: 0,
-                dx: 0,
-                dy: 0,
-                maxRadius: 42
-            };
-            const camera = { x: 0, y: 0 };
+    const state = {
+      mode: 'idle', // 'idle' | 'solo' | 'online'
+      ws: null,
+      playerId: null,
+      roomCode: '',
+      mapId: 'seoul',
+      targetAge: 30,
+      remainingSec: 120,
+      status: 'playing',
+      winnerName: '',
+      winReason: '',
+      players: [],
+      items: [],
+      leaderboard: [],
+      inputX: 0,
+      inputY: 0,
+      activeRpsMatchId: null,
+      toastTimer: null,
+      soloWorld: null,
+      lastFrame: performance.now()
+    };
 
-            let lastFrameTime = performance.now();
-            let lastSnapshotSentAt = 0;
-            let toastTimer = null;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(window.innerWidth * dpr);
+      canvas.height = Math.floor(window.innerHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
 
-            // =========================================================================
-            // 3. SAFE UTILITIES, AGE SPEED SCALING & WAKE LOCK
-            // =========================================================================
-            function setLobbyStatus(msg) {
-                if (lobbyStatusEl) lobbyStatusEl.textContent = msg || '';
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        el.style.display = 'none';
+      }, 2400);
+    }
+
+    function setLobbyStatus(msg) {
+      document.getElementById('lobbyStatus').textContent = msg;
+    }
+
+    function getAgeSpeedFactor(age) {
+      return Math.max(0.52, Math.min(1, 1 - (Math.max(1, age) - 1) * 0.015));
+    }
+
+    function enterGameUI(roomCode) {
+      document.getElementById('lobby').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      document.getElementById('bottomRightHud').style.display = 'flex';
+      document.getElementById('roomBadge').textContent = roomCode || 'SOLO';
+      document.getElementById('resultModal').style.display = 'none';
+    }
+
+    function leaveToLobby() {
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: 'leave_room' }));
+        state.ws.close();
+      }
+      state.ws = null;
+      state.mode = 'idle';
+      state.soloWorld = null;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('bottomRightHud').style.display = 'none';
+      document.getElementById('resultModal').style.display = 'none';
+      document.getElementById('rpsModal').style.display = 'none';
+      document.getElementById('handModal').style.display = 'none';
+      document.getElementById('lobby').style.display = 'flex';
+    }
+
+    // Local Solo Practice Engine (no server)
+    function startSoloGame() {
+      const nick = (document.getElementById('nickname').value || '동네친구').trim();
+      const mapId = mapSelect.value;
+      const targetAge = Number(document.getElementById('targetAge').value) || 30;
+      const durationSec = Number(document.getElementById('durationSelect').value) || 120;
+
+      state.mode = 'solo';
+      state.playerId = 'local_me';
+      state.roomCode = 'SOLO';
+      state.mapId = mapId;
+      state.targetAge = targetAge;
+
+      const players = [
+        { id: 'local_me', name: nick, x: 0, y: 0, age: 1, radius: 19, partnerId: null, boosted: false, isBot: false, botTimer: 0, dx: 0, dy: 0, cd: 0, boostUntil: 0 }
+      ];
+      for (let i = 1; i <= 5; i++) {
+        const ang = (Math.PI * 2 * i) / 5;
+        players.push({
+          id: `bot_${i}`,
+          name: `연습친구${i}`,
+          x: Math.cos(ang) * 420,
+          y: Math.sin(ang) * 420,
+          age: 1 + (i % 3),
+          radius: 20,
+          partnerId: null,
+          boosted: false,
+          isBot: true,
+          botTimer: 0.6,
+          dx: 0,
+          dy: 0,
+          cd: 0,
+          boostUntil: 0
+        });
+      }
+
+      const items = [];
+      for (let i = 0; i < 36; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * (WORLD_RADIUS - 160);
+        items.push({
+          id: 'it_' + i,
+          type: Math.random() < 0.18 ? 'skate' : 'tteokguk',
+          x: Math.cos(ang) * dist,
+          y: Math.sin(ang) * dist
+        });
+      }
+
+      state.soloWorld = {
+        remainingSec: durationSec,
+        status: 'playing',
+        spawnAccum: 0,
+        players,
+        items
+      };
+
+      enterGameUI('SOLO');
+      showToast('로컬 연습 모드 시작! (서버 미사용)');
+    }
+
+    function stepSolo(dt) {
+      const w = state.soloWorld;
+      if (!w || w.status !== 'playing') return;
+
+      w.remainingSec = Math.max(0, w.remainingSec - dt);
+      w.spawnAccum += dt;
+      if (w.spawnAccum >= 1.8 && w.items.length < 45) {
+        w.spawnAccum = 0;
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * (WORLD_RADIUS - 160);
+        w.items.push({
+          id: 'it_' + Math.random().toString(36).slice(2, 7),
+          type: Math.random() < 0.18 ? 'skate' : 'tteokguk',
+          x: Math.cos(ang) * dist,
+          y: Math.sin(ang) * dist
+        });
+      }
+
+      const now = performance.now();
+      for (const p of w.players) {
+        let ix = 0, iy = 0;
+        if (!p.isBot) {
+          ix = state.inputX;
+          iy = state.inputY;
+        } else {
+          p.botTimer -= dt;
+          if (p.botTimer <= 0) {
+            p.botTimer = 0.8 + Math.random() * 1.4;
+            const ang = Math.random() * Math.PI * 2;
+            p.dx = Math.cos(ang);
+            p.dy = Math.sin(ang);
+          }
+          ix = p.dx;
+          iy = p.dy;
+        }
+
+        const partner = p.partnerId ? w.players.find(x => x.id === p.partnerId) : null;
+        const effAge = partner ? p.age + partner.age : p.age;
+        const boostMult = now < p.boostUntil ? 1.38 : 1;
+        const spd = BASE_SPEED * getAgeSpeedFactor(effAge) * boostMult;
+
+        p.x += ix * spd * dt;
+        p.y += iy * spd * dt;
+
+        const r = Math.min(44, 17 + Math.sqrt(Math.max(1, effAge)) * 2.2);
+        p.radius = r;
+        p.boosted = now < p.boostUntil;
+
+        const dCenter = Math.hypot(p.x, p.y);
+        if (dCenter > WORLD_RADIUS - r && dCenter > 0) {
+          p.x = (p.x / dCenter) * (WORLD_RADIUS - r);
+          p.y = (p.y / dCenter) * (WORLD_RADIUS - r);
+        }
+
+        for (let i = w.items.length - 1; i >= 0; i--) {
+          const it = w.items[i];
+          if (Math.hypot(p.x - it.x, p.y - it.y) <= r + 18) {
+            if (it.type === 'skate') p.boostUntil = now + 4000;
+            else p.age += 1;
+            w.items.splice(i, 1);
+          }
+        }
+      }
+
+      // Collisions
+      for (let i = 0; i < w.players.length; i++) {
+        for (let j = i + 1; j < w.players.length; j++) {
+          const a = w.players[i], b = w.players[j];
+          if (a.partnerId === b.id) continue;
+          if (now < a.cd || now < b.cd) continue;
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          if (dist < a.radius + b.radius - 2) {
+            if (a.age === b.age) {
+              openRpsModal('local_rps', b.name, a.age);
+              a.cd = b.cd = now + 3500;
+            } else {
+              const win = a.age > b.age ? a : b;
+              const lose = a.age > b.age ? b : a;
+              const steal = Math.max(1, Math.min(lose.age - 1, 2));
+              lose.age = Math.max(1, lose.age - steal);
+              win.age += steal;
+              a.cd = b.cd = now + 2000;
+              if (win.id === 'local_me') showToast(`🎉 ${lose.name}님의 나이 ${steal}살을 뺏었습니다!`);
+              if (lose.id === 'local_me') showToast(`💦 ${win.name}님에게 나이 ${steal}살을 뺏겼습니다!`);
             }
+          }
+        }
+      }
 
-            function showToast(msg) {
-                if (!toastBanner || !msg) return;
-                toastBanner.textContent = msg;
-                toastBanner.classList.add('show');
-                clearTimeout(toastTimer);
-                toastTimer = setTimeout(() => {
-                    toastBanner.classList.remove('show');
-                }, 2200);
+      // Victory check
+      const me = w.players.find(p => p.id === 'local_me');
+      const meEff = me && me.partnerId ? me.age + (w.players.find(x => x.id === me.partnerId)?.age || 0) : me?.age || 1;
+      if (meEff >= state.targetAge || w.remainingSec <= 0) {
+        w.status = 'finished';
+        const sorted = [...w.players].sort((x, y) => y.age - x.age);
+        openResultModal(
+          `🏆 ${sorted[0].name} 우승!`,
+          meEff >= state.targetAge ? `목표 나이 ${state.targetAge}살 달성!` : `제한 시간 종료 최고 나이(${sorted[0].age}살) 우승!`,
+          sorted
+        );
+      }
+
+      state.remainingSec = Math.ceil(w.remainingSec);
+      state.players = w.players.map(p => ({
+        id: p.id, name: p.name, x: p.x, y: p.y, age: p.age,
+        effectiveAge: p.partnerId ? p.age + (w.players.find(x => x.id === p.partnerId)?.age || 0) : p.age,
+        radius: p.radius, partnerId: p.partnerId, boosted: p.boosted
+      }));
+      state.items = w.items;
+      state.leaderboard = [...state.players].sort((a, b) => b.effectiveAge - a.effectiveAge);
+    }
+
+    // Online WebSocket Relay
+    function connectOnline(actionType, roomCode = '') {
+      const nick = (document.getElementById('nickname').value || '동네친구').trim();
+      const mapId = mapSelect.value;
+      const targetAge = Number(document.getElementById('targetAge').value) || 30;
+      const durationSec = Number(document.getElementById('durationSelect').value) || 120;
+
+      if (state.ws) {
+        try { state.ws.close(); } catch {}
+      }
+
+      setLobbyStatus('서버 연결 중...');
+      const ws = new WebSocket(WS_ENDPOINT);
+      state.ws = ws;
+
+      ws.onopen = () => {
+        if (actionType === 'create') {
+          ws.send(JSON.stringify({ type: 'create_room', nickname: nick, mapId, targetAge, durationSec }));
+        } else {
+          ws.send(JSON.stringify({ type: 'join_room', nickname: nick, roomCode }));
+        }
+      };
+
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'error') {
+          setLobbyStatus(msg.message);
+          showToast(msg.message);
+        } else if (msg.type === 'joined') {
+          state.mode = 'online';
+          state.playerId = msg.playerId;
+          state.roomCode = msg.roomCode;
+          state.mapId = msg.mapId;
+          state.targetAge = msg.targetAge;
+          setLobbyStatus('');
+          enterGameUI(msg.roomCode);
+          showToast(`방 ${msg.roomCode} 입장 완료!`);
+        } else if (msg.type === 'snapshot') {
+          state.remainingSec = msg.remainingSec;
+          state.targetAge = msg.targetAge;
+          state.players = msg.players;
+          state.items = msg.items;
+          state.leaderboard = msg.leaderboard;
+          if (msg.status === 'finished' && state.status !== 'finished') {
+            state.status = 'finished';
+            openResultModal(`🏆 ${msg.winnerName} 우승!`, msg.winReason || '라운드 종료', msg.leaderboard);
+          } else if (msg.status === 'playing') {
+            state.status = 'playing';
+          }
+        } else if (msg.type === 'toast') {
+          showToast(msg.text);
+        } else if (msg.type === 'rps_start') {
+          openRpsModal(msg.matchId, msg.opponentName, msg.age);
+        } else if (msg.type === 'rps_result') {
+          document.getElementById('rpsModal').style.display = 'none';
+          state.activeRpsMatchId = null;
+          showToast(msg.message);
+        } else if (msg.type === 'hand_invite') {
+          document.getElementById('handDesc').textContent = `${msg.fromName}님이 손을 잡자고 요청했습니다.`;
+          document.getElementById('handModal').style.display = 'flex';
+        }
+      };
+
+      ws.onerror = () => setLobbyStatus('WebSocket 서버 연결에 실패했습니다.');
+    }
+
+    function openRpsModal(matchId, oppName, age) {
+      state.activeRpsMatchId = matchId;
+      document.getElementById('rpsDesc').textContent = `${oppName}님과 ${age}살 동갑 승부!`;
+      document.getElementById('rpsModal').style.display = 'flex';
+    }
+
+    document.querySelectorAll('[data-rps]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const choice = btn.getAttribute('data-rps');
+        document.getElementById('rpsModal').style.display = 'none';
+        if (state.mode === 'online' && state.ws && state.activeRpsMatchId) {
+          state.ws.send(JSON.stringify({ type: 'rps_choose', matchId: state.activeRpsMatchId, choice }));
+        } else if (state.mode === 'solo' && state.soloWorld) {
+          const me = state.soloWorld.players.find(p => p.id === 'local_me');
+          const bot = state.soloWorld.players.find(p => p.isBot);
+          if (me && bot) {
+            if (Math.random() < 0.5) {
+              me.age += 1;
+              showToast('✌️ 가위바위보 승리! 나이 1살 뺏기!');
+            } else {
+              me.age = Math.max(1, me.age - 1);
+              showToast('💦 가위바위보 패배! 나이 1살 뺏김!');
             }
-
-            async function requestWakeLock() {
-                try {
-                    if ('wakeLock' in navigator && !wakeLockSentinel) {
-                        wakeLockSentinel = await navigator.wakeLock.request('screen');
-                    }
-                } catch (_) {}
-            }
-
-            function releaseWakeLock() {
-                try {
-                    if (wakeLockSentinel) {
-                        wakeLockSentinel.release();
-                        wakeLockSentinel = null;
-                    }
-                } catch (_) {}
-            }
-
-            function generateRoomCode() {
-                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-                let out = '';
-                for (let i = 0; i < 6; i++) {
-                    out += chars[Math.floor(Math.random() * chars.length)];
-                }
-                return out;
-            }
-
-            function getPlayerRadius(age) {
-                const safeAge = Math.max(1, age || 1);
-                return Math.min(44, 18 + Math.sqrt(safeAge) * 3.1);
-            }
-
-            // Smooth age-based movement speed scaling: younger players are nimble, older players move slower
-            function getAgeScaledSpeed(age, hasSkate) {
-                const safeAge = Math.max(1, age || 1);
-                const baseSpeed = 270;
-                const ageFactor = Math.max(0.52, 1 - (safeAge - 1) * 0.015);
-                const skateFactor = hasSkate ? 1.38 : 1.0;
-                return baseSpeed * ageFactor * skateFactor;
-            }
-
-            function randomPointInWorld(margin) {
-                const maxR = Math.max(120, WORLD_RADIUS - (margin || 120));
-                const r = Math.sqrt(Math.random()) * maxR;
-                const ang = Math.random() * Math.PI * 2;
-                return {
-                    x: Math.cos(ang) * r,
-                    y: Math.sin(ang) * r
-                };
-            }
-
-            function clampToWorld(x, y, radius) {
-                const limit = Math.max(40, WORLD_RADIUS - (radius || 18));
-                const dist = Math.hypot(x, y);
-                if (dist > limit && dist > 0) {
-                    const scale = limit / dist;
-                    return { x: x * scale, y: y * scale };
-                }
-                return { x, y };
-            }
-
-            function createPlayer(id, name, isBot, color) {
-                const pos = randomPointInWorld(220);
-                return {
-                    id,
-                    name: name || '플레이어',
-                    isBot: Boolean(isBot),
-                    color: color || '#38bdf8',
-                    x: pos.x,
-                    y: pos.y,
-                    age: 1,
-                    dirX: 0,
-                    dirY: 0,
-                    skateUntil: 0,
-                    respawnUntil: 0,
-                    clashImmuneUntil: 0,
-                    botTimer: Math.random() * 0.8
-                };
-            }
-
-            function spawnItems(desiredCount) {
-                while (items.length < desiredCount) {
-                    const pos = randomPointInWorld(140);
-                    items.push({
-                        id: 'it_' + Math.random().toString(36).slice(2, 9),
-                        type: Math.random() < 0.22 ? 'skate' : 'tteok',
-                        x: Math.round(pos.x),
-                        y: Math.round(pos.y)
-                    });
-                }
-            }
-
-            function getTerrainModifier(x, y, hasSkate) {
-                const reg = currentRegion || REGIONS.seoul;
-                let speedMult = 1.0;
-                let driftX = 0;
-                let driftY = 0;
-                let zoneName = '평지';
-
-                if (reg.boostZone && Math.hypot(x - reg.boostZone.x, y - reg.boostZone.y) <= reg.boostZone.r) {
-                    speedMult = Math.max(speedMult, hasSkate ? (reg.boostZone.skateMult || 1.58) : (reg.boostZone.speedMult || 1.44));
-                    zoneName = reg.boostZone.label;
-                }
-
-                if (reg.sandZone && Math.hypot(x - reg.sandZone.x, y - reg.sandZone.y) <= reg.sandZone.r) {
-                    speedMult = Math.min(speedMult, hasSkate ? (reg.sandZone.skateMult || 0.92) : (reg.sandZone.speedMult || 0.68));
-                    zoneName = reg.sandZone.label;
-                }
-
-                if (reg.basaltZone && Math.hypot(x - reg.basaltZone.x, y - reg.basaltZone.y) <= reg.basaltZone.r) {
-                    speedMult = Math.min(speedMult, hasSkate ? (reg.basaltZone.skateMult || 0.93) : (reg.basaltZone.speedMult || 0.74));
-                    zoneName = reg.basaltZone.label;
-                }
-
-                if (reg.slipZone && Math.hypot(x - reg.slipZone.x, y - reg.slipZone.y) <= reg.slipZone.r) {
-                    speedMult = Math.max(speedMult, hasSkate ? (reg.slipZone.skateMult || 1.38) : (reg.slipZone.speedMult || 1.22));
-                    driftX += 35;
-                    zoneName = reg.slipZone.label;
-                }
-
-                const bonusZones = [reg.districtZone, reg.hanokZone, reg.fortressZone, reg.lakeParkZone, reg.canalZone, reg.relicZone];
-                for (let i = 0; i < bonusZones.length; i++) {
-                    const bz = bonusZones[i];
-                    if (bz && Math.hypot(x - bz.x, y - bz.y) <= bz.r) {
-                        speedMult = Math.max(speedMult, hasSkate ? (bz.skateMult || 1.26) : (bz.speedMult || 1.14));
-                        zoneName = bz.label;
-                    }
-                }
-
-                if (reg.hill && Math.hypot(x - reg.hill.x, y - reg.hill.y) <= reg.hill.r) {
-                    speedMult = Math.min(speedMult, hasSkate ? (reg.hill.skateMult || 0.96) : (reg.hill.slowMult || 0.78));
-                    zoneName = reg.hill.label;
-                }
-
-                if (typeof reg.riverY === 'number' && Math.abs(y - reg.riverY) <= reg.riverWidth * 0.5) {
-                    const flowFactor = hasSkate ? 0.45 : 1.0;
-                    driftX += (reg.riverFlowX || 0) * flowFactor;
-                    speedMult = Math.min(speedMult, hasSkate ? 0.92 : 0.76);
-                    zoneName = reg.riverLabel || '물길';
-                }
-
-                return { speedMult, driftX, driftY, zoneName };
-            }
-
-            function getCombinedMoveInput() {
-                if (activeRpsDuel) return { x: 0, y: 0 };
-
-                let ix = 0;
-                let iy = 0;
-
-                if (keysPressed.has('ArrowLeft') || keysPressed.has('KeyA')) ix -= 1;
-                if (keysPressed.has('ArrowRight') || keysPressed.has('KeyD')) ix += 1;
-                if (keysPressed.has('ArrowUp') || keysPressed.has('KeyW')) iy -= 1;
-                if (keysPressed.has('ArrowDown') || keysPressed.has('KeyS')) iy += 1;
-
-                if (joyState.active) {
-                    ix += joyState.dx;
-                    iy += joyState.dy;
-                }
-
-                const mag = Math.hypot(ix, iy);
-                if (mag > 1) {
-                    ix /= mag;
-                    iy /= mag;
-                } else if (mag < 0.08) {
-                    ix = 0;
-                    iy = 0;
-                }
-                return { x: ix, y: iy };
-            }
-
-            // =========================================================================
-            // 4. INTERACTIVE ROCK-PAPER-SCISSORS MODAL & DUEL RESOLUTION
-            // =========================================================================
-            function isPlayerInDuel(playerId) {
-                return Boolean(activeRpsDuel && (activeRpsDuel.p1Id === playerId || activeRpsDuel.p2Id === playerId));
-            }
-
-            function closeRpsModal() {
-                clearTimeout(rpsCloseTimer);
-                activeRpsDuel = null;
-                if (rpsModal) rpsModal.style.display = 'none';
-                document.querySelectorAll('.rps-choice-btn').forEach((btn) => {
-                    btn.classList.remove('selected');
-                    btn.disabled = false;
-                });
-            }
-
-            function sendNetworkPacket(payload) {
-                if (isHost) {
-                    guestConns.forEach((conn) => {
-                        if (conn && conn.open) {
-                            try { conn.send(payload); } catch (_) {}
-                        }
-                    });
-                } else if (hostConn && hostConn.open) {
-                    try { hostConn.send(payload); } catch (_) {}
-                }
-                if (bcChannel) {
-                    try { bcChannel.postMessage(payload); } catch (_) {}
-                }
-            }
-
-            function openRpsModalForLocalPlayer(duel) {
-                if (!rpsModal) return;
-                hideDynamicJoystick();
-
-                const oppId = duel.p1Id === myId ? duel.p2Id : duel.p1Id;
-                const oppPlayer = players[oppId];
-                const oppName = oppPlayer ? oppPlayer.name : (duel.p1Id === myId ? duel.p2Name : duel.p1Name);
-                const duelAge = duel.age || 1;
-
-                const oppInfoEl = document.getElementById('rpsOpponentInfo');
-                const statusEl = document.getElementById('rpsStatusText');
-                const barEl = document.getElementById('rpsTimerBar');
-
-                if (oppInfoEl) oppInfoEl.textContent = `상대: ${oppName} (${duelAge}살 동갑)`;
-                if (statusEl) statusEl.textContent = '3.5초 안에 패를 선택하세요!';
-                if (barEl) barEl.style.width = '100%';
-
-                document.querySelectorAll('.rps-choice-btn').forEach((btn) => {
-                    btn.classList.remove('selected');
-                    btn.disabled = false;
-                });
-
-                rpsModal.style.display = 'flex';
-            }
-
-            function startEqualAgeRpsDuel(a, b, now) {
-                if (activeRpsDuel) return;
-
-                // Separate players slightly so they are clearly framed
-                const dx = b.x - a.x || 1;
-                const dy = b.y - a.y || 0;
-                const dist = Math.hypot(dx, dy) || 1;
-                const push = 36;
-                const nextA = clampToWorld(a.x - (dx / dist) * push, a.y - (dy / dist) * push, getPlayerRadius(a.age));
-                const nextB = clampToWorld(b.x + (dx / dist) * push, b.y + (dy / dist) * push, getPlayerRadius(b.age));
-                a.x = nextA.x;
-                a.y = nextA.y;
-                b.x = nextB.x;
-                b.y = nextB.y;
-                a.dirX = 0;
-                a.dirY = 0;
-                b.dirX = 0;
-                b.dirY = 0;
-
-                // If both are AI bots, resolve silently without interrupting human player
-                if (a.isBot && b.isBot) {
-                    const handA = Math.floor(Math.random() * 3);
-                    const handB = Math.floor(Math.random() * 3);
-                    const aWins = (handA === 0 && handB === 2) || (handA === 1 && handB === 0) || (handA === 2 && handB === 1);
-                    const bWins = (handB === 0 && handA === 2) || (handB === 1 && handA === 0) || (handB === 2 && handA === 1);
-                    a.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-                    b.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-                    if (aWins) {
-                        const stolen = Math.max(1, Math.floor((b.age || 1) * 0.5) + 1);
-                        a.age += stolen;
-                        b.age = Math.max(1, (b.age || 1) - stolen);
-                    } else if (bWins) {
-                        const stolen = Math.max(1, Math.floor((a.age || 1) * 0.5) + 1);
-                        b.age += stolen;
-                        a.age = Math.max(1, (a.age || 1) - stolen);
-                    }
-                    return;
-                }
-
-                const duelId = 'duel_' + now + '_' + Math.random().toString(36).slice(2, 6);
-                activeRpsDuel = {
-                    duelId,
-                    p1Id: a.id,
-                    p1Name: a.name,
-                    p2Id: b.id,
-                    p2Name: b.name,
-                    age: a.age || 1,
-                    startedAt: now,
-                    deadlineAt: now + RPS_TIMEOUT_MS,
-                    p1Choice: a.isBot ? Math.floor(Math.random() * 3) : null,
-                    p2Choice: b.isBot ? Math.floor(Math.random() * 3) : null,
-                    resolved: false
-                };
-
-                if (a.id === myId || b.id === myId) {
-                    openRpsModalForLocalPlayer(activeRpsDuel);
-                }
-
-                if (isHost) {
-                    sendNetworkPacket({
-                        type: 'rps-start',
-                        duelId: activeRpsDuel.duelId,
-                        p1Id: activeRpsDuel.p1Id,
-                        p1Name: activeRpsDuel.p1Name,
-                        p2Id: activeRpsDuel.p2Id,
-                        p2Name: activeRpsDuel.p2Name,
-                        age: activeRpsDuel.age,
-                        deadlineAt: activeRpsDuel.deadlineAt
-                    });
-                }
-            }
-
-            function submitLocalRpsChoice(handIndex) {
-                if (!activeRpsDuel || activeRpsDuel.resolved) return;
-                if (activeRpsDuel.p1Id !== myId && activeRpsDuel.p2Id !== myId) return;
-
-                if (activeRpsDuel.p1Id === myId && activeRpsDuel.p1Choice === null) {
-                    activeRpsDuel.p1Choice = handIndex;
-                } else if (activeRpsDuel.p2Id === myId && activeRpsDuel.p2Choice === null) {
-                    activeRpsDuel.p2Choice = handIndex;
-                } else {
-                    return;
-                }
-
-                document.querySelectorAll('.rps-choice-btn').forEach((btn) => {
-                    const h = parseInt(btn.getAttribute('data-hand'), 10);
-                    btn.classList.toggle('selected', h === handIndex);
-                    btn.disabled = true;
-                });
-
-                const statusEl = document.getElementById('rpsStatusText');
-                if (statusEl) {
-                    statusEl.textContent = `내 선택: ${HAND_LABELS[handIndex]} · 상대 선택 대기 중...`;
-                }
-
-                sendNetworkPacket({
-                    type: 'rps-choice',
-                    duelId: activeRpsDuel.duelId,
-                    playerId: myId,
-                    hand: handIndex
-                });
-
-                if (isHost) {
-                    tryFinalizeHostRpsDuel(false);
-                }
-            }
-
-            function tryFinalizeHostRpsDuel(forceTimeout) {
-                if (!isHost || !activeRpsDuel || activeRpsDuel.resolved) return;
-                const d = activeRpsDuel;
-
-                if (forceTimeout) {
-                    if (d.p1Choice === null) d.p1Choice = Math.floor(Math.random() * 3);
-                    if (d.p2Choice === null) d.p2Choice = Math.floor(Math.random() * 3);
-                }
-
-                if (d.p1Choice === null || d.p2Choice === null) return;
-
-                d.resolved = true;
-                const now = Date.now();
-                const p1 = players[d.p1Id];
-                const p2 = players[d.p2Id];
-                const h1 = d.p1Choice;
-                const h2 = d.p2Choice;
-
-                const p1Wins = (h1 === 0 && h2 === 2) || (h1 === 1 && h2 === 0) || (h1 === 2 && h2 === 1);
-                const p2Wins = (h2 === 0 && h1 === 2) || (h2 === 1 && h1 === 0) || (h2 === 2 && h1 === 1);
-
-                let winnerId = null;
-                let stolen = 0;
-
-                if (p1 && p2) {
-                    p1.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-                    p2.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-
-                    if (p1Wins) {
-                        winnerId = p1.id;
-                        stolen = Math.max(1, Math.floor((p2.age || 1) * 0.5) + 1);
-                        p1.age = (p1.age || 1) + stolen;
-                        p2.age = Math.max(1, (p2.age || 1) - stolen);
-                    } else if (p2Wins) {
-                        winnerId = p2.id;
-                        stolen = Math.max(1, Math.floor((p1.age || 1) * 0.5) + 1);
-                        p2.age = (p2.age || 1) + stolen;
-                        p1.age = Math.max(1, (p1.age || 1) - stolen);
-                    }
-                }
-
-                const resultPayload = {
-                    type: 'rps-result',
-                    duelId: d.duelId,
-                    p1Id: d.p1Id,
-                    p2Id: d.p2Id,
-                    p1Choice: h1,
-                    p2Choice: h2,
-                    winnerId,
-                    stolen
-                };
-
-                sendNetworkPacket(resultPayload);
-                applyRpsResultToLocalModal(resultPayload);
-                checkImmediateTargetAgeVictory();
-            }
-
-            function applyRpsResultToLocalModal(res) {
-                const now = Date.now();
-                if (players[res.p1Id]) players[res.p1Id].clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-                if (players[res.p2Id]) players[res.p2Id].clashImmuneUntil = now + CLASH_IMMUNITY_MS;
-
-                if (activeRpsDuel && (activeRpsDuel.p1Id === myId || activeRpsDuel.p2Id === myId)) {
-                    const amP1 = activeRpsDuel.p1Id === myId;
-                    const myHand = amP1 ? res.p1Choice : res.p2Choice;
-                    const oppHand = amP1 ? res.p2Choice : res.p1Choice;
-                    const statusEl = document.getElementById('rpsStatusText');
-
-                    let outcomeLabel = '🤝 무승부!';
-                    if (res.winnerId === myId) {
-                        outcomeLabel = `🎉 승리! 나이 +${res.stolen}살 뺏기!`;
-                        showToast(`🎉 가위바위보 승리! 나이 +${res.stolen}살 뺏었습니다!`);
-                    } else if (res.winnerId) {
-                        outcomeLabel = `💦 패배! 나이 ${res.stolen}살 뺏김!`;
-                        showToast(`💦 가위바위보 패배! 나이 ${res.stolen}살을 뺏겼습니다!`);
-                    } else {
-                        showToast(`🤝 동갑 가위바위보 무승부!`);
-                    }
-
-                    if (statusEl) {
-                        statusEl.textContent = `나: ${HAND_LABELS[myHand]} vs 상대: ${HAND_LABELS[oppHand]} · ${outcomeLabel}`;
-                    }
-
-                    clearTimeout(rpsCloseTimer);
-                    rpsCloseTimer = setTimeout(() => {
-                        closeRpsModal();
-                    }, 1050);
-                } else {
-                    activeRpsDuel = null;
-                }
-            }
-
-            function stepRpsTimer(now) {
-                if (!activeRpsDuel) return;
-                const remainingMs = Math.max(0, activeRpsDuel.deadlineAt - now);
-                const pct = Math.max(0, Math.min(100, (remainingMs / RPS_TIMEOUT_MS) * 100));
-                const barEl = document.getElementById('rpsTimerBar');
-                if (barEl && rpsModal && rpsModal.style.display === 'flex') {
-                    barEl.style.width = pct.toFixed(1) + '%';
-                }
-
-                if (remainingMs <= 0 && !activeRpsDuel.resolved) {
-                    if (activeRpsDuel.p1Id === myId && activeRpsDuel.p1Choice === null) {
-                        submitLocalRpsChoice(Math.floor(Math.random() * 3));
-                    } else if (activeRpsDuel.p2Id === myId && activeRpsDuel.p2Choice === null) {
-                        submitLocalRpsChoice(Math.floor(Math.random() * 3));
-                    }
-                    if (isHost) {
-                        tryFinalizeHostRpsDuel(true);
-                    }
-                }
-            }
-
-            // =========================================================================
-            // 5. GAMEPLAY SIMULATION & VICTORY CONDITIONS
-            // =========================================================================
-            function getRankedPlayers() {
-                return Object.values(players).sort((a, b) => {
-                    const ageDiff = (b.age || 1) - (a.age || 1);
-                    if (ageDiff !== 0) return ageDiff;
-                    if (a.id === myId) return -1;
-                    if (b.id === myId) return 1;
-                    return (a.name || '').localeCompare(b.name || '', 'ko');
-                });
-            }
-
-            function finalizeVictory(winnerObj, reasonText) {
-                if (roundEnded) return;
-                roundEnded = true;
-                closeRpsModal();
-                winReason = reasonText || '최고 나이 우승';
-
-                if (winnerObj) {
-                    winnerSummary = `👑 우승: ${winnerObj.name} (${winnerObj.age || 1}살 · ${winReason})`;
-                } else {
-                    const top = getRankedPlayers()[0];
-                    winnerSummary = top
-                        ? `👑 우승: ${top.name} (${top.age || 1}살 · ${winReason})`
-                        : `👑 우승 (${winReason})`;
-                }
-
-                if (isHost) {
-                    broadcastSnapshot(true);
-                }
-                openResultModal();
-            }
-
-            function checkImmediateTargetAgeVictory() {
-                if (!isHost || roundEnded) return false;
-                const list = Object.values(players);
-                let bestWinner = null;
-                for (let i = 0; i < list.length; i++) {
-                    const p = list[i];
-                    if ((p.age || 1) >= targetAge) {
-                        if (!bestWinner || (p.age || 1) > (bestWinner.age || 1)) {
-                            bestWinner = p;
-                        }
-                    }
-                }
-                if (bestWinner) {
-                    finalizeVictory(bestWinner, `목표 ${targetAge}살 달성!`);
-                    return true;
-                }
-                return false;
-            }
-
-            function initHostWorld(regionId, chosenTargetAge) {
-                const safeRegion = REGIONS[regionId] ? REGIONS[regionId] : REGIONS.seoul;
-                currentRegion = safeRegion;
-
-                const parsedTarget = parseInt(chosenTargetAge, 10);
-                targetAge = Number.isFinite(parsedTarget) && parsedTarget >= 5 ? parsedTarget : 20;
-
-                closeRpsModal();
-                players = {};
-                remoteTargets = {};
-                items = [];
-                roundRemaining = ROUND_DURATION_SEC;
-                roundEnded = false;
-                winReason = '';
-                winnerSummary = '';
-
-                if (!myId) myId = 'host_' + Math.random().toString(36).slice(2, 8);
-                players[myId] = createPlayer(myId, myNickname, false, PLAYER_COLORS[0]);
-
-                const botCount = isSolo ? 6 : 4;
-                for (let i = 0; i < botCount; i++) {
-                    const bId = 'bot_' + i;
-                    const botName = BOT_NAMES[i % BOT_NAMES.length];
-                    const botColor = PLAYER_COLORS[(i + 1) % PLAYER_COLORS.length];
-                    players[bId] = createPlayer(bId, botName, true, botColor);
-                }
-                spawnItems(45);
-            }
-
-            function stepHostSimulation(dt) {
-                if (!isHost || roundEnded) return;
-                const now = Date.now();
-
-                roundRemaining = Math.max(0, roundRemaining - dt);
-                if (roundRemaining <= 0) {
-                    const ranked = getRankedPlayers();
-                    const topAge = ranked.length > 0 ? (ranked[0].age || 1) : 1;
-                    const tiedCount = ranked.filter(p => (p.age || 1) === topAge).length;
-                    const reason = tiedCount > 1
-                        ? `제한 시간 종료 · 최고 ${topAge}살 공동 1위 판정`
-                        : `제한 시간 종료 · 최고 ${topAge}살 달성`;
-                    finalizeVictory(ranked[0] || null, reason);
-                    return;
-                }
-
-                const pList = Object.values(players);
-                for (let i = 0; i < pList.length; i++) {
-                    const p = pList[i];
-                    if (isPlayerInDuel(p.id)) continue;
-                    if (p.respawnUntil > now) continue;
-                    if (p.respawnUntil > 0 && p.respawnUntil <= now) {
-                        p.respawnUntil = 0;
-                        const resp = randomPointInWorld(180);
-                        p.x = resp.x;
-                        p.y = resp.y;
-                        p.age = 1;
-                        p.clashImmuneUntil = now + 1500;
-                    }
-
-                    if (p.id === myId) {
-                        const move = getCombinedMoveInput();
-                        p.dirX = move.x;
-                        p.dirY = move.y;
-                    } else if (p.isBot) {
-                        p.botTimer -= dt;
-                        if (p.botTimer <= 0) {
-                            p.botTimer = 0.65 + Math.random() * 0.95;
-                            let nearest = null;
-                            let bestD = 480;
-                            for (let k = 0; k < items.length; k++) {
-                                const d = Math.hypot(items[k].x - p.x, items[k].y - p.y);
-                                if (d < bestD) {
-                                    bestD = d;
-                                    nearest = items[k];
-                                }
-                            }
-                            if (nearest) {
-                                const ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
-                                p.dirX = Math.cos(ang);
-                                p.dirY = Math.sin(ang);
-                            } else {
-                                const ang = Math.random() * Math.PI * 2;
-                                p.dirX = Math.cos(ang);
-                                p.dirY = Math.sin(ang);
-                            }
-                        }
-                    }
-
-                    const hasSkate = p.skateUntil > now;
-                    const terrain = getTerrainModifier(p.x, p.y, hasSkate);
-                    const ageScaledSpeed = getAgeScaledSpeed(p.age, hasSkate);
-                    const speed = ageScaledSpeed * terrain.speedMult;
-
-                    const nx = p.x + (p.dirX * speed + terrain.driftX) * dt;
-                    const ny = p.y + (p.dirY * speed + terrain.driftY) * dt;
-                    const clamped = clampToWorld(nx, ny, getPlayerRadius(p.age));
-                    p.x = clamped.x;
-                    p.y = clamped.y;
-
-                    const pRad = getPlayerRadius(p.age);
-                    for (let j = items.length - 1; j >= 0; j--) {
-                        const it = items[j];
-                        if (Math.hypot(p.x - it.x, p.y - it.y) <= pRad + 16) {
-                            if (it.type === 'skate') {
-                                p.skateUntil = now + 6000;
-                                if (p.id === myId) showToast('🛼 롤러스케이트 가속!');
-                            } else {
-                                const bonusAge = Math.random() < 0.25 ? 2 : 1;
-                                p.age = (p.age || 1) + bonusAge;
-                            }
-                            items.splice(j, 1);
-                        }
-                    }
-                }
-
-                if (checkImmediateTargetAgeVictory()) return;
-
-                // Player vs Player collisions
-                for (let i = 0; i < pList.length; i++) {
-                    const a = pList[i];
-                    if (a.respawnUntil > now || isPlayerInDuel(a.id)) continue;
-                    for (let j = i + 1; j < pList.length; j++) {
-                        const b = pList[j];
-                        if (b.respawnUntil > now || isPlayerInDuel(b.id)) continue;
-
-                        const dist = Math.hypot(a.x - b.x, a.y - b.y);
-                        const minDist = getPlayerRadius(a.age) + getPlayerRadius(b.age) - 4;
-                        if (dist < minDist) {
-                            if ((a.age || 1) > (b.age || 1)) {
-                                const stolen = Math.max(1, Math.floor((b.age || 1) * 0.6));
-                                a.age += stolen;
-                                b.respawnUntil = now + 2400;
-                                if (a.id === myId) showToast(`⚔️ ${b.name}의 나이 ${stolen}살을 뺏었습니다!`);
-                                if (b.id === myId) showToast(`💦 ${a.name}에게 나이 ${stolen}살을 뺏겼습니다!`);
-                            } else if ((b.age || 1) > (a.age || 1)) {
-                                const stolen = Math.max(1, Math.floor((a.age || 1) * 0.6));
-                                b.age += stolen;
-                                a.respawnUntil = now + 2400;
-                                if (b.id === myId) showToast(`⚔️ ${a.name}의 나이 ${stolen}살을 뺏었습니다!`);
-                                if (a.id === myId) showToast(`💦 ${b.name}에게 나이 ${stolen}살을 뺏겼습니다!`);
-                            } else {
-                                // Equal age collision -> check clash immunity cooldown
-                                if ((a.clashImmuneUntil || 0) <= now && (b.clashImmuneUntil || 0) <= now) {
-                                    startEqualAgeRpsDuel(a, b, now);
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (checkImmediateTargetAgeVictory()) return;
-                if (items.length < 36) spawnItems(45);
-            }
-
-            // =========================================================================
-            // 6. P2P NETWORKING (PEERJS + BROADCASTCHANNEL)
-            // =========================================================================
-            function cleanupConnections() {
-                guestConns.forEach((conn) => {
-                    try { conn.close(); } catch (_) {}
-                });
-                guestConns.clear();
-                if (hostConn) {
-                    try { hostConn.close(); } catch (_) {}
-                    hostConn = null;
-                }
-                if (peer) {
-                    try { peer.destroy(); } catch (_) {}
-                    peer = null;
-                }
-                if (bcChannel) {
-                    try { bcChannel.close(); } catch (_) {}
-                    bcChannel = null;
-                }
-            }
-
-            function handleIncomingNetworkMessage(msg) {
-                if (!msg || !msg.type) return;
-
-                if (isHost) {
-                    if (msg.type === 'INPUT' && msg.senderId) {
-                        handleGuestInput(msg.senderId, msg.dirX, msg.dirY, msg.name);
-                    } else if (msg.type === 'rps-choice' && activeRpsDuel && msg.duelId === activeRpsDuel.duelId) {
-                        if (msg.playerId === activeRpsDuel.p1Id && activeRpsDuel.p1Choice === null) {
-                            activeRpsDuel.p1Choice = msg.hand;
-                            tryFinalizeHostRpsDuel(false);
-                        } else if (msg.playerId === activeRpsDuel.p2Id && activeRpsDuel.p2Choice === null) {
-                            activeRpsDuel.p2Choice = msg.hand;
-                            tryFinalizeHostRpsDuel(false);
-                        }
-                    }
-                } else {
-                    if (msg.type === 'SNAPSHOT') {
-                        applySnapshot(msg);
-                    } else if (msg.type === 'rps-start') {
-                        if ((msg.p1Id === myId || msg.p2Id === myId) && !activeRpsDuel) {
-                            activeRpsDuel = {
-                                duelId: msg.duelId,
-                                p1Id: msg.p1Id,
-                                p1Name: msg.p1Name,
-                                p2Id: msg.p2Id,
-                                p2Name: msg.p2Name,
-                                age: msg.age || 1,
-                                startedAt: Date.now(),
-                                deadlineAt: msg.deadlineAt || (Date.now() + RPS_TIMEOUT_MS),
-                                p1Choice: null,
-                                p2Choice: null,
-                                resolved: false
-                            };
-                            openRpsModalForLocalPlayer(activeRpsDuel);
-                        }
-                    } else if (msg.type === 'rps-result') {
-                        applyRpsResultToLocalModal(msg);
-                    }
-                }
-            }
-
-            function setupBroadcastChannel(code) {
-                if (typeof BroadcastChannel === 'undefined') return;
-                try {
-                    bcChannel = new BroadcastChannel('agetag_room_' + code);
-                    bcChannel.onmessage = (ev) => handleIncomingNetworkMessage(ev.data);
-                } catch (_) {}
-            }
-
-            function handleGuestInput(senderId, dirX, dirY, name) {
-                if (!isHost || roundEnded) return;
-                if (!players[senderId]) {
-                    const color = PLAYER_COLORS[Object.keys(players).length % PLAYER_COLORS.length];
-                    players[senderId] = createPlayer(senderId, name || '참가자', false, color);
-                }
-                const p = players[senderId];
-                if (name) p.name = name;
-                if (isPlayerInDuel(senderId)) {
-                    p.dirX = 0;
-                    p.dirY = 0;
-                    return;
-                }
-                const mag = Math.hypot(dirX || 0, dirY || 0);
-                if (mag > 1) {
-                    p.dirX = dirX / mag;
-                    p.dirY = dirY / mag;
-                } else {
-                    p.dirX = dirX || 0;
-                    p.dirY = dirY || 0;
-                }
-            }
-
-            function buildCompactSnapshot() {
-                const now = Date.now();
-                const compactPlayers = {};
-                for (const [id, p] of Object.entries(players)) {
-                    compactPlayers[id] = {
-                        id: p.id,
-                        n: p.name,
-                        c: p.color,
-                        x: Math.round(p.x),
-                        y: Math.round(p.y),
-                        a: p.age || 1,
-                        sk: p.skateUntil > now ? 1 : 0,
-                        rs: p.respawnUntil > now ? 1 : 0,
-                        im: (p.clashImmuneUntil || 0) > now ? 1 : 0
-                    };
-                }
-                return {
-                    type: 'SNAPSHOT',
-                    regionId: currentRegion.id,
-                    targetAge,
-                    rem: Math.ceil(roundRemaining),
-                    ended: roundEnded,
-                    winReason,
-                    winnerSummary,
-                    players: compactPlayers,
-                    items: items.map(it => [it.type === 'skate' ? 1 : 0, it.x, it.y])
-                };
-            }
-
-            function broadcastSnapshot(force) {
-                if (!isHost) return;
-                const hasPeers = guestConns.size > 0 || bcChannel !== null;
-                if (!hasPeers && !force) return;
-
-                const snap = buildCompactSnapshot();
-                guestConns.forEach((conn, peerId) => {
-                    if (conn && conn.open) {
-                        try { conn.send(snap); } catch (_) { guestConns.delete(peerId); }
-                    } else {
-                        guestConns.delete(peerId);
-                    }
-                });
-                if (bcChannel) {
-                    try { bcChannel.postMessage(snap); } catch (_) {}
-                }
-            }
-
-            function applySnapshot(snap) {
-                if (!snap || snap.type !== 'SNAPSHOT') return;
-
-                if (snap.regionId && REGIONS[snap.regionId] && currentRegion.id !== snap.regionId) {
-                    currentRegion = REGIONS[snap.regionId];
-                }
-                if (Number.isFinite(snap.targetAge) && snap.targetAge >= 5) {
-                    targetAge = snap.targetAge;
-                }
-                if (Number.isFinite(snap.rem)) {
-                    roundRemaining = snap.rem;
-                }
-
-                const incoming = snap.players || {};
-                const nextIds = new Set(Object.keys(incoming));
-                for (const id of Object.keys(players)) {
-                    if (!nextIds.has(id)) {
-                        delete players[id];
-                        delete remoteTargets[id];
-                    }
-                }
-
-                const now = Date.now();
-                for (const [id, cp] of Object.entries(incoming)) {
-                    if (!players[id]) {
-                        players[id] = {
-                            id,
-                            name: cp.n || '플레이어',
-                            isBot: false,
-                            color: cp.c || '#38bdf8',
-                            x: cp.x || 0,
-                            y: cp.y || 0,
-                            age: cp.a || 1,
-                            skateUntil: cp.sk ? now + 2000 : 0,
-                            respawnUntil: cp.rs ? now + 2000 : 0,
-                            clashImmuneUntil: cp.im ? now + 2000 : 0
-                        };
-                    } else {
-                        players[id].name = cp.n || players[id].name;
-                        players[id].color = cp.c || players[id].color;
-                        players[id].age = cp.a || 1;
-                        players[id].skateUntil = cp.sk ? now + 1500 : 0;
-                        players[id].respawnUntil = cp.rs ? now + 1500 : 0;
-                        players[id].clashImmuneUntil = cp.im ? now + 1500 : 0;
-                    }
-                    remoteTargets[id] = { x: cp.x || 0, y: cp.y || 0 };
-                }
-
-                if (Array.isArray(snap.items)) {
-                    items = snap.items.map((arr, idx) => ({
-                        id: 's_' + idx,
-                        type: arr[0] === 1 ? 'skate' : 'tteok',
-                        x: arr[1],
-                        y: arr[2]
-                    }));
-                }
-
-                if (snap.ended && !roundEnded) {
-                    roundEnded = true;
-                    closeRpsModal();
-                    winReason = snap.winReason || '라운드 종료';
-                    winnerSummary = snap.winnerSummary || '👑 우승 결정!';
-                    openResultModal();
-                }
-            }
-
-            function stepGuestInterpolation(dt) {
-                const factor = Math.min(1, dt * 14);
-                for (const [id, p] of Object.entries(players)) {
-                    const tgt = remoteTargets[id];
-                    if (tgt) {
-                        p.x += (tgt.x - p.x) * factor;
-                        p.y += (tgt.y - p.y) * factor;
-                    }
-                }
-            }
-
-            function sendGuestInputIfNeeded() {
-                if (isHost || roundEnded) return;
-                const move = getCombinedMoveInput();
-                const payload = {
-                    type: 'INPUT',
-                    senderId: myId,
-                    name: myNickname,
-                    dirX: Number(move.x.toFixed(3)),
-                    dirY: Number(move.y.toFixed(3))
-                };
-                if (hostConn && hostConn.open) {
-                    try { hostConn.send(payload); } catch (_) {}
-                }
-                if (bcChannel) {
-                    try { bcChannel.postMessage(payload); } catch (_) {}
-                }
-            }
-
-            function initPeerAsHost(code) {
-                if (typeof Peer === 'undefined') return;
-                try {
-                    peer = new Peer('agetag-' + code, { debug: 0 });
-                    peer.on('connection', (conn) => {
-                        guestConns.set(conn.peer, conn);
-                        conn.on('data', (data) => {
-                            if (data && data.type === 'INPUT') {
-                                handleGuestInput(data.senderId || conn.peer, data.dirX, data.dirY, data.name);
-                            } else {
-                                handleIncomingNetworkMessage(data);
-                            }
-                        });
-                        conn.on('close', () => guestConns.delete(conn.peer));
-                        conn.on('error', () => guestConns.delete(conn.peer));
-                        conn.on('open', () => {
-                            try { conn.send(buildCompactSnapshot()); } catch (_) {}
-                        });
-                    });
-                    peer.on('error', () => {});
-                } catch (_) {}
-            }
-
-            function initPeerAsGuest(code) {
-                if (typeof Peer === 'undefined') return;
-                try {
-                    peer = new Peer(myId, { debug: 0 });
-                    peer.on('open', () => {
-                        try {
-                            const conn = peer.connect('agetag-' + code, { reliable: false });
-                            hostConn = conn;
-                            conn.on('data', (data) => handleIncomingNetworkMessage(data));
-                            conn.on('close', () => {
-                                if (!roundEnded) showToast('호스트 연결이 끊어졌습니다.');
-                            });
-                        } catch (_) {}
-                    });
-                    peer.on('error', () => {});
-                } catch (_) {}
-            }
-
-            // =========================================================================
-            // 7. VIEW TRANSITIONS, HUD, RESULT MODAL & CANVAS RENDERING
-            // =========================================================================
-            function resizeCanvas() {
-                const dpr = Math.min(2, window.devicePixelRatio || 1);
-                const w = window.innerWidth || 360;
-                const h = window.innerHeight || 640;
-                gameCanvas.width = Math.floor(w * dpr);
-                gameCanvas.height = Math.floor(h * dpr);
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            }
-
-            function showGameView() {
-                lobbyScreen.style.display = 'none';
-                resultModal.style.display = 'none';
-                closeRpsModal();
-                gameCanvas.style.display = 'block';
-                hudOverlay.style.display = 'block';
-                resizeCanvas();
-                requestWakeLock();
-            }
-
-            function exitToLobby() {
-                cleanupConnections();
-                releaseWakeLock();
-                hideDynamicJoystick();
-                closeRpsModal();
-                roundEnded = true;
-                isHost = false;
-                isSolo = false;
-                players = {};
-                remoteTargets = {};
-                items = [];
-                hudOverlay.style.display = 'none';
-                gameCanvas.style.display = 'none';
-                resultModal.style.display = 'none';
-                lobbyScreen.style.display = 'flex';
-                setLobbyStatus('');
-            }
-
-            function startHostOrSolo(soloMode) {
-                const nickEl = document.getElementById('nicknameInput');
-                const regEl = document.getElementById('regionSelect');
-                const targetEl = document.getElementById('targetAgeSelect');
-
-                myNickname = (nickEl && nickEl.value ? nickEl.value.trim() : '') || (soloMode ? '연습생' : '방장');
-                const selectedRegion = regEl && regEl.value ? regEl.value : 'seoul';
-                const selectedTarget = targetEl && targetEl.value ? targetEl.value : '20';
-
-                cleanupConnections();
-                isHost = true;
-                isSolo = Boolean(soloMode);
-                myId = 'p_' + Math.random().toString(36).slice(2, 8);
-                roomCode = isSolo ? '연습' : generateRoomCode();
-
-                initHostWorld(selectedRegion, selectedTarget);
-                if (players[myId]) {
-                    camera.x = players[myId].x;
-                    camera.y = players[myId].y;
-                }
-
-                showGameView();
-
-                if (!isSolo) {
-                    setupBroadcastChannel(roomCode);
-                    initPeerAsHost(roomCode);
-                    broadcastSnapshot(true);
-                    showToast(`방 생성 완료 · 코드 ${roomCode} · 목표 ${targetAge}살`);
-                } else {
-                    showToast(`${currentRegion.name} 혼자 연습 시작! 목표 ${targetAge}살`);
-                }
-            }
-
-            function joinExistingRoom(rawCode) {
-                const cleaned = (rawCode || '').trim().toUpperCase();
-                if (!cleaned) {
-                    setLobbyStatus('방 코드를 입력해 주세요.');
-                    return;
-                }
-
-                const nickEl = document.getElementById('nicknameInput');
-                myNickname = (nickEl && nickEl.value ? nickEl.value.trim() : '') || '참가자';
-
-                cleanupConnections();
-                isHost = false;
-                isSolo = false;
-                myId = 'g_' + Math.random().toString(36).slice(2, 8);
-                roomCode = cleaned;
-                players = {};
-                remoteTargets = {};
-                items = [];
-                roundEnded = false;
-                winReason = '';
-                winnerSummary = '';
-
-                players[myId] = createPlayer(myId, myNickname, false, PLAYER_COLORS[1]);
-                camera.x = players[myId].x;
-                camera.y = players[myId].y;
-
-                showGameView();
-                setupBroadcastChannel(roomCode);
-                initPeerAsGuest(roomCode);
-                sendGuestInputIfNeeded();
-                showToast(`방 ${roomCode} 입장 중...`);
-            }
-
-            function updateHud() {
-                const codeEl = document.getElementById('hudRoomCode');
-                const timerEl = document.getElementById('hudTimer');
-                const terrainEl = document.getElementById('hudTerrainBadge');
-                const lbEl = document.getElementById('hudLeaderboard');
-
-                if (codeEl) codeEl.textContent = roomCode || '-';
-
-                if (timerEl) {
-                    const sec = Math.max(0, Math.ceil(roundRemaining));
-                    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
-                    const ss = String(sec % 60).padStart(2, '0');
-                    timerEl.textContent = `${mm}:${ss} · 목표 ${targetAge}살`;
-                }
-
-                if (terrainEl) {
-                    const me = players[myId];
-                    const now = Date.now();
-                    if (me) {
-                        const mod = getTerrainModifier(me.x, me.y, me.skateUntil > now);
-                        const speedPct = Math.round(Math.max(52, 100 - ((me.age || 1) - 1) * 1.5));
-                        terrainEl.textContent = `${currentRegion.name} · ${mod.zoneName} · 속도 ${speedPct}%`;
-                    } else {
-                        terrainEl.textContent = `${currentRegion.name}`;
-                    }
-                }
-
-                if (lbEl) {
-                    const ranked = getRankedPlayers().slice(0, 4);
-                    if (ranked.length === 0) {
-                        lbEl.textContent = '1위 -';
-                    } else {
-                        lbEl.innerHTML = ranked
-                            .map((p, idx) => `${idx + 1}. ${p.name} <b>${p.age || 1}살</b>`)
-                            .join('<br>');
-                    }
-                }
-            }
-
-            function openResultModal() {
-                const bannerEl = document.getElementById('winnerBanner');
-                const reasonEl = document.getElementById('resultSubReason');
-                const listEl = document.getElementById('resultRankingList');
-                const restartBtn = document.getElementById('restartRoundBtn');
-
-                if (bannerEl) {
-                    bannerEl.textContent = winnerSummary || '👑 우승 확정!';
-                }
-                if (reasonEl) {
-                    reasonEl.textContent = `${currentRegion.name} · 목표 ${targetAge}살 · ${winReason || '라운드 종료'}`;
-                }
-                if (listEl) {
-                    const ranked = getRankedPlayers();
-                    listEl.innerHTML = ranked
-                        .map((p, idx) => {
-                            const crown = idx === 0 ? '👑 ' : '';
-                            return `<div class="result-row"><span>${crown}${idx + 1}위 · ${p.name}${p.id === myId ? ' (나)' : ''}</span><strong>${p.age || 1}살</strong></div>`;
-                        })
-                        .join('');
-                }
-                if (restartBtn) {
-                    restartBtn.style.display = isHost ? 'inline-flex' : 'none';
-                }
-                if (resultModal) {
-                    resultModal.style.display = 'flex';
-                }
-            }
-
-            // Custom-drawn Tteokguk (떡국) bowl on canvas
-            function drawTteokgukBowl(x, y) {
-                ctx.save();
-                ctx.translate(x, y);
-
-                ctx.beginPath();
-                ctx.arc(0, 0, 15, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(254, 240, 138, 0.22)';
-                ctx.fill();
-
-                ctx.beginPath();
-                ctx.arc(0, 1, 11.5, 0, Math.PI * 2);
-                ctx.fillStyle = '#fef3c7';
-                ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = '#92400e';
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(0, 1, 8.8, 0, Math.PI * 2);
-                ctx.fillStyle = '#fffbeb';
-                ctx.fill();
-                ctx.lineWidth = 1;
-                ctx.strokeStyle = '#fde68a';
-                ctx.stroke();
-
-                // Oval white rice cake slices (가래떡 어슷썰기)
-                ctx.fillStyle = '#ffffff';
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 0.9;
-
-                ctx.beginPath();
-                ctx.ellipse(-3.3, -1.2, 3.6, 2.1, -0.28, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.ellipse(3.1, 0.4, 3.5, 2.0, 0.35, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.ellipse(-0.4, 4.1, 3.3, 1.9, 0.12, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.stroke();
-
-                // Egg garnish (지단)
-                ctx.beginPath();
-                ctx.ellipse(1.2, -3.4, 2.7, 1.4, 0.2, 0, Math.PI * 2);
-                ctx.fillStyle = '#facc15';
-                ctx.fill();
-
-                // Green scallion & seaweed flakes (파/김가루)
-                ctx.fillStyle = '#22c55e';
-                ctx.fillRect(-5.5, 2.2, 2.4, 1.3);
-                ctx.fillRect(3.6, -3.5, 2.2, 1.3);
-
-                ctx.fillStyle = '#1e293b';
-                ctx.fillRect(-1.5, 0.6, 2.2, 1.4);
-                ctx.fillRect(1.8, 3.2, 2.0, 1.3);
-
-                ctx.restore();
-            }
-
-            function drawRegionLandmarks(reg) {
-                if (!Array.isArray(reg.landmarks)) return;
-
-                for (let i = 0; i < reg.landmarks.length; i++) {
-                    const lm = reg.landmarks[i];
-                    if (!lm) continue;
-
-                    if (lm.type === 'bridge') {
-                        ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
-                        ctx.fillRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                        ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
-                        ctx.lineWidth = 2;
-                        ctx.strokeRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                    } else if (lm.type === 'building') {
-                        ctx.fillStyle = 'rgba(125, 211, 252, 0.18)';
-                        ctx.fillRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                        ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
-                        ctx.lineWidth = 1.5;
-                        ctx.strokeRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                    } else if (lm.type === 'pad') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, lm.r, 0, Math.PI * 2);
-                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-                        ctx.lineWidth = 2;
-                        ctx.setLineDash([8, 6]);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    } else if (lm.type === 'pier') {
-                        ctx.fillStyle = 'rgba(217, 119, 6, 0.28)';
-                        ctx.fillRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-                        ctx.lineWidth = 1.5;
-                        ctx.strokeRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                    } else if (lm.type === 'island' || lm.type === 'lakeCircle' || lm.type === 'pond') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, lm.r, 0, Math.PI * 2);
-                        ctx.fillStyle = lm.type === 'island' ? 'rgba(52, 211, 153, 0.24)' : 'rgba(56, 189, 248, 0.25)';
-                        ctx.fill();
-                        ctx.strokeStyle = 'rgba(125, 211, 252, 0.5)';
-                        ctx.lineWidth = 2;
-                        ctx.stroke();
-                    } else if (lm.type === 'wave') {
-                        ctx.strokeStyle = 'rgba(125, 211, 252, 0.45)';
-                        ctx.lineWidth = 2;
-                        ctx.beginPath();
-                        ctx.arc(lm.x - 10, lm.y, 8, Math.PI * 0.1, Math.PI * 0.9);
-                        ctx.stroke();
-                    } else if (lm.type === 'citrus') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, 14, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(251, 146, 60, 0.35)';
-                        ctx.fill();
-                        ctx.beginPath();
-                        ctx.arc(lm.x + 3, lm.y - 2, 5, 0, Math.PI * 2);
-                        ctx.fillStyle = '#fb923c';
-                        ctx.fill();
-                    } else if (lm.type === 'rock') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, 16, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(30, 41, 59, 0.78)';
-                        ctx.fill();
-                        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-                        ctx.lineWidth = 1.5;
-                        ctx.stroke();
-                    } else if (lm.type === 'roof') {
-                        ctx.fillStyle = 'rgba(180, 83, 9, 0.35)';
-                        ctx.fillRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                        ctx.strokeStyle = 'rgba(253, 224, 71, 0.45)';
-                        ctx.lineWidth = 1.5;
-                        ctx.strokeRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                    } else if (lm.type === 'pine' || lm.type === 'tree') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, 15, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
-                        ctx.fill();
-                    } else if (lm.type === 'wall' || lm.type === 'canal') {
-                        ctx.fillStyle = lm.type === 'canal' ? 'rgba(56, 189, 248, 0.24)' : 'rgba(148, 163, 184, 0.26)';
-                        ctx.fillRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                        ctx.strokeStyle = 'rgba(226, 232, 240, 0.4)';
-                        ctx.lineWidth = 1.5;
-                        ctx.strokeRect(lm.x - lm.w * 0.5, lm.y - lm.h * 0.5, lm.w, lm.h);
-                    } else if (lm.type === 'coaster') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, lm.r, 0, Math.PI * 2);
-                        ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
-                        ctx.lineWidth = 3;
-                        ctx.stroke();
-                    } else if (lm.type === 'flower') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, 10, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(244, 114, 182, 0.4)';
-                        ctx.fill();
-                    } else if (lm.type === 'mound') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, lm.r, Math.PI, 0);
-                        ctx.fillStyle = 'rgba(163, 230, 53, 0.22)';
-                        ctx.fill();
-                        ctx.strokeStyle = 'rgba(217, 249, 157, 0.35)';
-                        ctx.lineWidth = 1.5;
-                        ctx.stroke();
-                    } else if (lm.type === 'tower') {
-                        ctx.beginPath();
-                        ctx.arc(lm.x, lm.y, 12, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
-                        ctx.fill();
-                    }
-
-                    if (lm.label) {
-                        ctx.fillStyle = 'rgba(248, 250, 252, 0.65)';
-                        ctx.font = '700 11px Inter, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText(lm.label, lm.x, lm.y);
-                    }
-                }
-            }
-
-            function drawWorldAndMinimap() {
-                const viewW = window.innerWidth || 360;
-                const viewH = window.innerHeight || 640;
-                const reg = currentRegion || REGIONS.seoul;
-                const now = Date.now();
-
-                const me = players[myId];
-                if (me && me.respawnUntil <= now) {
-                    camera.x += (me.x - camera.x) * 0.16;
-                    camera.y += (me.y - camera.y) * 0.16;
-                }
-
-                ctx.fillStyle = '#070c17';
-                ctx.fillRect(0, 0, viewW, viewH);
-
-                ctx.save();
-                ctx.translate(viewW * 0.5 - camera.x, viewH * 0.5 - camera.y);
-
-                ctx.beginPath();
-                ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
-                ctx.fillStyle = reg.ground;
-                ctx.fill();
-
-                ctx.save();
-                ctx.clip();
-
-                // Subtle background grid
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-                ctx.lineWidth = 1;
-                const step = 120;
-                const startX = Math.floor((-WORLD_RADIUS) / step) * step;
-                const endX = Math.ceil(WORLD_RADIUS / step) * step;
-                for (let gx = startX; gx <= endX; gx += step) {
-                    ctx.beginPath();
-                    ctx.moveTo(gx, -WORLD_RADIUS);
-                    ctx.lineTo(gx, WORLD_RADIUS);
-                    ctx.stroke();
-                }
-                for (let gy = startX; gy <= endX; gy += step) {
-                    ctx.beginPath();
-                    ctx.moveTo(-WORLD_RADIUS, gy);
-                    ctx.lineTo(WORLD_RADIUS, gy);
-                    ctx.stroke();
-                }
-
-                // River / lake / sea flow band
-                if (typeof reg.riverY === 'number') {
-                    ctx.fillStyle = 'rgba(14, 165, 233, 0.24)';
-                    ctx.fillRect(-WORLD_RADIUS, reg.riverY - reg.riverWidth * 0.5, WORLD_RADIUS * 2, reg.riverWidth);
-                    if (reg.riverLabel) {
-                        ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
-                        ctx.font = '700 12px Inter, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.fillText(reg.riverLabel, 0, reg.riverY);
-                    }
-                }
-
-                // Hill zone
-                if (reg.hill) {
-                    ctx.beginPath();
-                    ctx.arc(reg.hill.x, reg.hill.y, reg.hill.r, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(132, 204, 22, 0.14)';
-                    ctx.fill();
-                    ctx.fillStyle = 'rgba(226, 232, 240, 0.52)';
-                    ctx.font = '700 13px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(reg.hill.label, reg.hill.x, reg.hill.y);
-                }
-
-                // Sand / basalt / slip / bonus zones
-                if (reg.sandZone) {
-                    ctx.beginPath();
-                    ctx.arc(reg.sandZone.x, reg.sandZone.y, reg.sandZone.r, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(250, 204, 21, 0.14)';
-                    ctx.fill();
-                    ctx.fillStyle = 'rgba(254, 240, 138, 0.55)';
-                    ctx.font = '700 12px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(reg.sandZone.label, reg.sandZone.x, reg.sandZone.y);
-                }
-
-                if (reg.basaltZone) {
-                    ctx.beginPath();
-                    ctx.arc(reg.basaltZone.x, reg.basaltZone.y, reg.basaltZone.r, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(71, 85, 105, 0.28)';
-                    ctx.fill();
-                    ctx.fillStyle = 'rgba(203, 213, 225, 0.55)';
-                    ctx.font = '700 12px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(reg.basaltZone.label, reg.basaltZone.x, reg.basaltZone.y);
-                }
-
-                if (reg.slipZone) {
-                    ctx.beginPath();
-                    ctx.arc(reg.slipZone.x, reg.slipZone.y, reg.slipZone.r, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(45, 212, 191, 0.16)';
-                    ctx.fill();
-                    ctx.fillStyle = 'rgba(153, 246, 228, 0.58)';
-                    ctx.font = '700 12px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(reg.slipZone.label, reg.slipZone.x, reg.slipZone.y);
-                }
-
-                const specialZones = [reg.districtZone, reg.hanokZone, reg.fortressZone, reg.lakeParkZone, reg.canalZone, reg.relicZone];
-                for (let i = 0; i < specialZones.length; i++) {
-                    const sz = specialZones[i];
-                    if (sz) {
-                        ctx.beginPath();
-                        ctx.arc(sz.x, sz.y, sz.r, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(251, 191, 36, 0.11)';
-                        ctx.fill();
-                        ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
-                        ctx.lineWidth = 1.5;
-                        ctx.stroke();
-                        ctx.fillStyle = 'rgba(254, 249, 195, 0.62)';
-                        ctx.font = '700 12px Inter, sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.fillText(sz.label, sz.x, sz.y);
-                    }
-                }
-
-                // Boost zone
-                if (reg.boostZone) {
-                    ctx.beginPath();
-                    ctx.arc(reg.boostZone.x, reg.boostZone.y, reg.boostZone.r, 0, Math.PI * 2);
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
-                    ctx.fill();
-                    ctx.strokeStyle = 'rgba(125, 211, 252, 0.55)';
-                    ctx.lineWidth = 2;
-                    ctx.stroke();
-                    ctx.fillStyle = '#bae6fd';
-                    ctx.font = '800 13px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.fillText(reg.boostZone.label, reg.boostZone.x, reg.boostZone.y);
-                }
-
-                drawRegionLandmarks(reg);
-
-                // Items (Tteokguk bowl & Roller skate)
-                for (let i = 0; i < items.length; i++) {
-                    const it = items[i];
-                    if (it.type === 'skate') {
-                        ctx.beginPath();
-                        ctx.arc(it.x, it.y, 11, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-                        ctx.fill();
-                        ctx.font = '16px sans-serif';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText('🛼', it.x, it.y + 1);
-                    } else {
-                        drawTteokgukBowl(it.x, it.y);
-                    }
-                }
-
-                // Players
-                const pList = Object.values(players);
-                for (let i = 0; i < pList.length; i++) {
-                    const p = pList[i];
-                    if (p.respawnUntil > now) continue;
-                    const rad = getPlayerRadius(p.age);
-
-                    if ((p.clashImmuneUntil || 0) > now) {
-                        ctx.beginPath();
-                        ctx.arc(p.x, p.y, rad + 9, 0, Math.PI * 2);
-                        ctx.strokeStyle = 'rgba(250, 204, 21, 0.65)';
-                        ctx.lineWidth = 2;
-                        ctx.setLineDash([5, 4]);
-                        ctx.stroke();
-                        ctx.setLineDash([]);
-                    }
-
-                    if (p.skateUntil > now) {
-                        ctx.beginPath();
-                        ctx.arc(p.x, p.y, rad + 6, 0, Math.PI * 2);
-                        ctx.strokeStyle = 'rgba(56, 189, 248, 0.8)';
-                        ctx.lineWidth = 2.5;
-                        ctx.stroke();
-                    }
-
-                    ctx.beginPath();
-                    ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-                    ctx.fillStyle = p.color || '#38bdf8';
-                    ctx.fill();
-                    ctx.lineWidth = p.id === myId ? 3 : 2;
-                    ctx.strokeStyle = p.id === myId ? '#fef08a' : 'rgba(15, 23, 42, 0.75)';
-                    ctx.stroke();
-
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = '800 12px Inter, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'middle';
-                    ctx.fillText(`${p.age || 1}살`, p.x, p.y);
-
-                    ctx.fillStyle = '#f8fafc';
-                    ctx.font = '700 12px Inter, sans-serif';
-                    ctx.textBaseline = 'bottom';
-                    ctx.fillText(p.name || '플레이어', p.x, p.y - rad - 5);
-                }
-
-                ctx.restore();
-
-                ctx.beginPath();
-                ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
-                ctx.strokeStyle = reg.accent || '#38bdf8';
-                ctx.lineWidth = 4;
-                ctx.stroke();
-
-                ctx.restore();
-
-                // Bottom-right real-time minimap
-                const mapSize = Math.min(118, Math.max(92, Math.floor(Math.min(viewW, viewH) * 0.22)));
-                const pad = 12;
-                const mx = viewW - mapSize - pad;
-                const my = viewH - mapSize - pad;
-                const mcx = mx + mapSize * 0.5;
-                const mcy = my + mapSize * 0.5;
-                const mRad = mapSize * 0.5 - 4;
-
-                ctx.save();
-                ctx.beginPath();
-                ctx.arc(mcx, mcy, mapSize * 0.5, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-                ctx.fill();
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = reg.accent || 'rgba(148, 163, 184, 0.45)';
-                ctx.stroke();
-
-                ctx.beginPath();
-                ctx.arc(mcx, mcy, mRad, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(30, 41, 59, 0.65)';
-                ctx.fill();
-
-                ctx.save();
-                ctx.clip();
-
-                if (typeof reg.riverY === 'number') {
-                    const ry = mcy + (reg.riverY / WORLD_RADIUS) * mRad;
-                    const rh = Math.max(3, (reg.riverWidth / (WORLD_RADIUS * 2)) * mRad * 2);
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-                    ctx.fillRect(mcx - mRad, ry - rh * 0.5, mRad * 2, rh);
-                }
-
-                if (reg.hill) {
-                    ctx.beginPath();
-                    ctx.arc(
-                        mcx + (reg.hill.x / WORLD_RADIUS) * mRad,
-                        mcy + (reg.hill.y / WORLD_RADIUS) * mRad,
-                        Math.max(4, (reg.hill.r / WORLD_RADIUS) * mRad),
-                        0,
-                        Math.PI * 2
-                    );
-                    ctx.fillStyle = 'rgba(132, 204, 22, 0.26)';
-                    ctx.fill();
-                }
-
-                if (reg.boostZone) {
-                    ctx.beginPath();
-                    ctx.arc(
-                        mcx + (reg.boostZone.x / WORLD_RADIUS) * mRad,
-                        mcy + (reg.boostZone.y / WORLD_RADIUS) * mRad,
-                        Math.max(4, (reg.boostZone.r / WORLD_RADIUS) * mRad),
-                        0,
-                        Math.PI * 2
-                    );
-                    ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
-                    ctx.fill();
-                }
-
-                if (reg.sandZone || reg.basaltZone || reg.slipZone) {
-                    const sz = reg.sandZone || reg.basaltZone || reg.slipZone;
-                    ctx.beginPath();
-                    ctx.arc(
-                        mcx + (sz.x / WORLD_RADIUS) * mRad,
-                        mcy + (sz.y / WORLD_RADIUS) * mRad,
-                        Math.max(4, (sz.r / WORLD_RADIUS) * mRad),
-                        0,
-                        Math.PI * 2
-                    );
-                    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
-                    ctx.fill();
-                }
-
-                for (let i = 0; i < items.length; i += 2) {
-                    const it = items[i];
-                    const ix = mcx + (it.x / WORLD_RADIUS) * mRad;
-                    const iy = mcy + (it.y / WORLD_RADIUS) * mRad;
-                    ctx.fillStyle = it.type === 'skate' ? '#38bdf8' : '#fef08a';
-                    ctx.fillRect(ix - 1, iy - 1, 2, 2);
-                }
-
-                for (let i = 0; i < pList.length; i++) {
-                    const p = pList[i];
-                    if (p.respawnUntil > now) continue;
-                    const px = mcx + (p.x / WORLD_RADIUS) * mRad;
-                    const py = mcy + (p.y / WORLD_RADIUS) * mRad;
-                    ctx.beginPath();
-                    ctx.arc(px, py, p.id === myId ? 4 : 3, 0, Math.PI * 2);
-                    ctx.fillStyle = p.id === myId ? '#fde047' : (p.color || '#38bdf8');
-                    ctx.fill();
-                }
-
-                ctx.restore();
-                ctx.restore();
-            }
-
-            function gameLoop(now) {
-                try {
-                    const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
-                    lastFrameTime = now;
-
-                    if (gameCanvas.style.display !== 'none') {
-                        stepRpsTimer(Date.now());
-
-                        if (isHost) {
-                            stepHostSimulation(dt);
-                            if (now - lastSnapshotSentAt >= SNAPSHOT_INTERVAL_MS) {
-                                lastSnapshotSentAt = now;
-                                broadcastSnapshot(false);
-                            }
-                        } else {
-                            stepGuestInterpolation(dt);
-                            if (now - lastSnapshotSentAt >= SNAPSHOT_INTERVAL_MS) {
-                                lastSnapshotSentAt = now;
-                                sendGuestInputIfNeeded();
-                            }
-                        }
-
-                        updateHud();
-                        drawWorldAndMinimap();
-                    }
-                } catch (err) {
-                    if (typeof console !== 'undefined' && console.warn) {
-                        console.warn('Game loop error handled safely:', err);
-                    }
-                }
-
-                requestAnimationFrame(gameLoop);
-            }
-
-            // =========================================================================
-            // 8. DYNAMIC JOYSTICK & EVENT LISTENERS
-            // =========================================================================
-            function showDynamicJoystickAt(clientX, clientY, pointerId) {
-                if (activeRpsDuel) return;
-                joyState.active = true;
-                joyState.pointerId = pointerId;
-                joyState.originX = clientX;
-                joyState.originY = clientY;
-                joyState.dx = 0;
-                joyState.dy = 0;
-
-                dynamicJoystick.style.left = clientX + 'px';
-                dynamicJoystick.style.top = clientY + 'px';
-                dynamicJoystick.style.display = 'block';
-                dynamicJoystickKnob.style.transform = 'translate(0px, 0px)';
-            }
-
-            function moveDynamicJoystickTo(clientX, clientY) {
-                if (!joyState.active) return;
-                const rawDx = clientX - joyState.originX;
-                const rawDy = clientY - joyState.originY;
-                const dist = Math.hypot(rawDx, rawDy);
-                const maxR = joyState.maxRadius;
-
-                let clampedX = rawDx;
-                let clampedY = rawDy;
-                if (dist > maxR && dist > 0) {
-                    clampedX = (rawDx / dist) * maxR;
-                    clampedY = (rawDy / dist) * maxR;
-                }
-
-                joyState.dx = clampedX / maxR;
-                joyState.dy = clampedY / maxR;
-                dynamicJoystickKnob.style.transform = `translate(${clampedX.toFixed(1)}px, ${clampedY.toFixed(1)}px)`;
-            }
-
-            function hideDynamicJoystick() {
-                joyState.active = false;
-                joyState.pointerId = null;
-                joyState.dx = 0;
-                joyState.dy = 0;
-                if (dynamicJoystick) dynamicJoystick.style.display = 'none';
-                if (dynamicJoystickKnob) dynamicJoystickKnob.style.transform = 'translate(0px, 0px)';
-            }
-
-            function bindEvents() {
-                window.addEventListener('resize', resizeCanvas);
-                document.addEventListener('visibilitychange', () => {
-                    if (document.visibilityState === 'visible' && gameCanvas.style.display !== 'none') {
-                        requestWakeLock();
-                        resizeCanvas();
-                    }
-                });
-
-                const createBtn = document.getElementById('createRoomBtn');
-                if (createBtn) {
-                    createBtn.addEventListener('click', () => startHostOrSolo(false));
-                }
-
-                const soloBtn = document.getElementById('soloPlayBtn');
-                if (soloBtn) {
-                    soloBtn.addEventListener('click', () => startHostOrSolo(true));
-                }
-
-                const joinBtn = document.getElementById('joinRoomBtn');
-                const joinInput = document.getElementById('joinCodeInput');
-                if (joinBtn) {
-                    joinBtn.addEventListener('click', () => joinExistingRoom(joinInput ? joinInput.value : ''));
-                }
-                if (joinInput) {
-                    joinInput.addEventListener('keydown', (e) => {
-                        if (e.key === 'Enter') joinExistingRoom(joinInput.value);
-                    });
-                }
-
-                const copyBtn = document.getElementById('copyInviteBtn');
-                if (copyBtn) {
-                    copyBtn.addEventListener('click', () => {
-                        const codeToCopy = roomCode || '';
-                        const shareText = codeToCopy === '연습' ? '혼자 연습 모드' : `방 코드: ${codeToCopy}`;
-                        let copied = false;
-                        try {
-                            const ta = document.createElement('textarea');
-                            ta.value = shareText;
-                            ta.style.position = 'fixed';
-                            ta.style.opacity = '0';
-                            document.body.appendChild(ta);
-                            ta.select();
-                            copied = document.execCommand('copy');
-                            document.body.removeChild(ta);
-                        } catch (_) {}
-                        showToast(copied ? `복사 완료: ${shareText}` : shareText);
-                    });
-                }
-
-                const leaveBtn = document.getElementById('leaveRoomBtn');
-                if (leaveBtn) {
-                    leaveBtn.addEventListener('click', exitToLobby);
-                }
-
-                document.querySelectorAll('.rps-choice-btn').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const hand = parseInt(btn.getAttribute('data-hand'), 10);
-                        if (Number.isFinite(hand)) {
-                            submitLocalRpsChoice(hand);
-                        }
-                    });
-                });
-
-                const restartBtn = document.getElementById('restartRoundBtn');
-                if (restartBtn) {
-                    restartBtn.addEventListener('click', () => {
-                        if (!isHost) return;
-                        const humanGuests = Object.values(players).filter(p => !p.isBot && p.id !== myId);
-                        initHostWorld(currentRegion.id, targetAge);
-                        humanGuests.forEach((g) => {
-                            players[g.id] = createPlayer(g.id, g.name, false, g.color);
-                        });
-                        if (resultModal) resultModal.style.display = 'none';
-                        broadcastSnapshot(true);
-                    });
-                }
-
-                const backLobbyBtn = document.getElementById('backToLobbyBtn');
-                if (backLobbyBtn) {
-                    backLobbyBtn.addEventListener('click', exitToLobby);
-                }
-
-                window.addEventListener('keydown', (e) => {
-                    keysPressed.add(e.code);
-                });
-                window.addEventListener('keyup', (e) => {
-                    keysPressed.delete(e.code);
-                });
-
-                gameCanvas.addEventListener('pointerdown', (e) => {
-                    if (roundEnded || activeRpsDuel) return;
-                    if (joyState.active) return;
-                    try { gameCanvas.setPointerCapture(e.pointerId); } catch (_) {}
-                    showDynamicJoystickAt(e.clientX, e.clientY, e.pointerId);
-                });
-
-                gameCanvas.addEventListener('pointermove', (e) => {
-                    if (!joyState.active || e.pointerId !== joyState.pointerId) return;
-                    moveDynamicJoystickTo(e.clientX, e.clientY);
-                });
-
-                const endJoystick = (e) => {
-                    if (!joyState.active) return;
-                    if (e && typeof e.pointerId === 'number' && e.pointerId !== joyState.pointerId) return;
-                    hideDynamicJoystick();
-                };
-
-                gameCanvas.addEventListener('pointerup', endJoystick);
-                gameCanvas.addEventListener('pointercancel', endJoystick);
-            }
-
-            window.addEventListener('load', () => {
-                resizeCanvas();
-                bindEvents();
-                requestAnimationFrame(gameLoop);
-            });
-        })();
-    </script>
+          }
+        }
+        state.activeRpsMatchId = null;
+      });
+    });
+
+    document.getElementById('handBtn').addEventListener('click', () => {
+      if (state.mode === 'online' && state.ws) {
+        state.ws.send(JSON.stringify({ type: 'hand_request' }));
+      } else if (state.mode === 'solo' && state.soloWorld) {
+        const me = state.soloWorld.players.find(p => p.id === 'local_me');
+        if (me.partnerId) {
+          const p = state.soloWorld.players.find(x => x.id === me.partnerId);
+          if (p) p.partnerId = null;
+          me.partnerId = null;
+          showToast('👋 손을 놓았습니다.');
+        } else {
+          const target = state.soloWorld.players.find(x => x.isBot && Math.hypot(x.x - me.x, x.y - me.y) < 180);
+          if (target) {
+            me.partnerId = target.id;
+            target.partnerId = me.id;
+            showToast(`🤝 ${target.name}님과 손을 잡았습니다!`);
+          } else {
+            showToast('주변에 손을 잡을 친구가 없습니다.');
+          }
+        }
+      }
+    });
+
+    document.getElementById('handAcceptBtn').addEventListener('click', () => {
+      document.getElementById('handModal').style.display = 'none';
+      if (state.ws) state.ws.send(JSON.stringify({ type: 'hand_respond', accept: true }));
+    });
+    document.getElementById('handRejectBtn').addEventListener('click', () => {
+      document.getElementById('handModal').style.display = 'none';
+      if (state.ws) state.ws.send(JSON.stringify({ type: 'hand_respond', accept: false }));
+    });
+
+    function openResultModal(title, reason, board) {
+      document.getElementById('resultTitle').textContent = title;
+      document.getElementById('resultReason').textContent = reason;
+      document.getElementById('resultBoard').innerHTML = (board || [])
+        .slice(0, 5)
+        .map((p, idx) => `<div style="padding:3px 0;">${idx + 1}위 · <strong>${p.name}</strong> (${p.effectiveAge ?? p.age}살)</div>`)
+        .join('');
+      document.getElementById('resultModal').style.display = 'flex';
+    }
+
+    // Joystick input
+    const joy = document.getElementById('joystick');
+    const knob = document.getElementById('joystickKnob');
+    let joyOrigin = null;
+
+    function updateJoystick(clientX, clientY) {
+      if (!joyOrigin) return;
+      const dx = clientX - joyOrigin.x;
+      const dy = clientY - joyOrigin.y;
+      const maxR = 42;
+      const dist = Math.hypot(dx, dy);
+      const clamped = Math.min(dist, maxR);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+      knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
+      state.inputX = dist > 4 ? kx / maxR : 0;
+      state.inputY = dist > 4 ? ky / maxR : 0;
+      if (state.mode === 'online' && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: 'input', x: state.inputX, y: state.inputY }));
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.mode === 'idle') return;
+      joyOrigin = { x: e.clientX, y: e.clientY };
+      joy.style.left = `${e.clientX}px`;
+      joy.style.top = `${e.clientY}px`;
+      joy.style.display = 'block';
+      knob.style.transform = 'translate(-50%, -50%)';
+    });
+    window.addEventListener('pointermove', (e) => updateJoystick(e.clientX, e.clientY));
+    window.addEventListener('pointerup', () => {
+      joyOrigin = null;
+      joy.style.display = 'none';
+      state.inputX = 0;
+      state.inputY = 0;
+      if (state.mode === 'online' && state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({ type: 'input', x: 0, y: 0 }));
+      }
+    });
+
+    // Buttons
+    document.getElementById('soloBtn').addEventListener('click', startSoloGame);
+    document.getElementById('createRoomBtn').addEventListener('click', () => connectOnline('create'));
+    document.getElementById('joinRoomBtn').addEventListener('click', () => {
+      const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+      if (!code) return showToast('방 코드를 입력하세요.');
+      connectOnline('join', code);
+    });
+    document.getElementById('copyRoomBtn').addEventListener('click', () => {
+      if (!state.roomCode || state.roomCode === 'SOLO') return showToast('로컬 연습 모드입니다.');
+      navigator.clipboard?.writeText(state.roomCode);
+      showToast(`방 코드 ${state.roomCode} 복사됨`);
+    });
+    document.getElementById('leaveBtn').addEventListener('click', leaveToLobby);
+    document.getElementById('backLobbyBtn').addEventListener('click', leaveToLobby);
+    document.getElementById('replayBtn').addEventListener('click', () => {
+      if (state.mode === 'solo') startSoloGame();
+      else connectOnline('create');
+    });
+
+    // Render loop
+    function drawTteokguk(x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-5, -3, 6, 4);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(2, -2, 3, 3);
+      ctx.restore();
+    }
+
+    function drawMapGrid(mapObj) {
+      const step = 120;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+      ctx.lineWidth = 1;
+      for (let x = -WORLD_RADIUS; x <= WORLD_RADIUS; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x, -WORLD_RADIUS);
+        ctx.lineTo(x, WORLD_RADIUS);
+        ctx.stroke();
+      }
+      for (let y = -WORLD_RADIUS; y <= WORLD_RADIUS; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(-WORLD_RADIUS, y);
+        ctx.lineTo(WORLD_RADIUS, y);
+        ctx.stroke();
+      }
+
+      // Boundary
+      ctx.strokeStyle = mapObj.accent;
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    function render(now) {
+      const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+      state.lastFrame = now;
+
+      if (state.mode === 'solo') stepSolo(dt);
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const mapObj = MAPS.find(m => m.id === state.mapId) || MAPS[0];
+
+      ctx.fillStyle = '#090e1c';
+      ctx.fillRect(0, 0, w, h);
+
+      const me = state.players.find(p => p.id === state.playerId) || state.players[0];
+      const camX = me ? me.x : 0;
+      const camY = me ? me.y : 0;
+
+      ctx.save();
+      ctx.translate(w / 2 - camX, h / 2 - camY);
+      drawMapGrid(mapObj);
+
+      for (const it of state.items) {
+        if (it.type === 'skate') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, 10, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          drawTteokguk(it.x, it.y);
+        }
+      }
+
+      // Hand-holding tether
+      for (const p of state.players) {
+        if (p.partnerId) {
+          const partner = state.players.find(x => x.id === p.partnerId);
+          if (partner && p.id < partner.id) {
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineTo(partner.x, partner.y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      for (const p of state.players) {
+        const isMe = p.id === state.playerId;
+        ctx.fillStyle = isMe ? '#38bdf8' : '#f472b6';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius || 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = isMe ? 3 : 1.5;
+        ctx.strokeStyle = p.boosted ? '#fde047' : '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        const ageLabel = p.effectiveAge && p.effectiveAge !== p.age ? `${p.age}살(합${p.effectiveAge})` : `${p.age}살`;
+        ctx.fillText(`${p.name} · ${ageLabel}`, p.x, p.y - (p.radius || 20) - 8);
+      }
+      ctx.restore();
+
+      // Update HUD
+      if (state.mode !== 'idle') {
+        const mins = String(Math.floor(state.remainingSec / 60)).padStart(2, '0');
+        const secs = String(state.remainingSec % 60).padStart(2, '0');
+        const spdPct = Math.round(getAgeSpeedFactor(me?.effectiveAge || me?.age || 1) * 100);
+        document.getElementById('centerHud').textContent = `${mins}:${secs} · 목표 ${state.targetAge}살 · 속도 ${spdPct}%`;
+
+        document.getElementById('leaderboard').innerHTML = (state.leaderboard || [])
+          .slice(0, 5)
+          .map((p, idx) => `<div class="lb-row ${p.id === state.playerId ? 'me' : ''}"><span>${idx + 1}. ${p.name}</span><span>${p.effectiveAge ?? p.age}살</span></div>`)
+          .join('');
+
+        // Minimap
+        mctx.clearRect(0, 0, 108, 108);
+        mctx.strokeStyle = 'rgba(148,163,184,0.4)';
+        mctx.beginPath();
+        mctx.arc(54, 54, 48, 0, Math.PI * 2);
+        mctx.stroke();
+        for (const p of state.players) {
+          const mx = 54 + (p.x / WORLD_RADIUS) * 46;
+          const my = 54 + (p.y / WORLD_RADIUS) * 46;
+          mctx.fillStyle = p.id === state.playerId ? '#38bdf8' : '#fb7185';
+          mctx.beginPath();
+          mctx.arc(mx, my, p.id === state.playerId ? 3.8 : 2.5, 0, Math.PI * 2);
+          mctx.fill();
+        }
+      }
+
+      requestAnimationFrame(render);
+    }
+    requestAnimationFrame(render);
+  </script>
 </body>
 </html>
