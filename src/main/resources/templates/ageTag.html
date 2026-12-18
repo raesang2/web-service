@@ -217,6 +217,15 @@
             text-align: center;
         }
 
+        /* Kakao AdFit slots */
+        .adfit-wrap {
+            margin-top: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 50px;
+        }
+
         /* Game Canvas & HUD */
         #gameCanvas {
             position: fixed;
@@ -649,6 +658,14 @@
             </div>
 
             <div id="lobbyStatus"></div>
+
+            <!-- Kakao AdFit (Lobby) -->
+            <div class="adfit-wrap">
+                <ins class="kakao_ad_area" style="display:none;"
+                     data-ad-unit="DAN-gdqhbpDZO9k2Tn99"
+                     data-ad-width="320"
+                     data-ad-height="50"></ins>
+            </div>
         </div>
     </div>
 
@@ -717,12 +734,23 @@
             <div id="winnerBanner" class="winner-highlight">👑 우승: -</div>
             <p id="resultSubReason" style="margin-top: 6px; font-size: 12px; color: #94a3b8;"></p>
             <div id="resultRankingList" class="result-list"></div>
+
+            <!-- Kakao AdFit (Result Modal) -->
+            <div class="adfit-wrap">
+                <ins class="kakao_ad_area" style="display:none;"
+                     data-ad-unit="DAN-gdqhbpDZO9k2Tn99"
+                     data-ad-width="320"
+                     data-ad-height="50"></ins>
+            </div>
+
             <div class="result-actions">
                 <button type="button" id="restartRoundBtn" class="btn btn-host" style="flex: 1;">다시 시작</button>
                 <button type="button" id="backToLobbyBtn" class="btn btn-solo" style="flex: 1;">로비로</button>
             </div>
         </div>
     </div>
+
+    <script type="text/javascript" src="//t1.daumcdn.net/kas/static/ba.min.js" async></script>
 
     <script>
         (function () {
