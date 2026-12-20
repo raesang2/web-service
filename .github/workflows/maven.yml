@@ -65,15 +65,15 @@ jobs:
         run: |
           ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "fuser -k 8080/tcp || true"
           ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "nohup java -jar ~/cicd/*.jar > ~/cicd/app.log 2>&1 &"
-      - name: Restart MySQL via systemd
-        run: |
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} '
-            SVC=mysql
-            systemctl list-unit-files | grep -q "^mysqld\.service" && SVC=mysqld
-            sudo -n systemctl restart "$SVC" || systemctl restart "$SVC"
-            systemctl is-active "$SVC"
-            sudo -n journalctl -u "$SVC" -n 20 --no-pager || true
-          '
+#      - name: Restart MySQL via systemd
+#        run: |
+#          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} '
+#            SVC=mysql
+#            systemctl list-unit-files | grep -q "^mysqld\.service" && SVC=mysqld
+#            sudo -n systemctl restart "$SVC" || systemctl restart "$SVC"
+#            systemctl is-active "$SVC"
+#            sudo -n journalctl -u "$SVC" -n 20 --no-pager || true
+#          '
 
 
     # Optional: Uploads the full dependency graph to GitHub to improve the quality of Dependabot alerts this repository can receive
