@@ -61,24 +61,10 @@ jobs:
         run: |
           scp -r *.jar ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }}:~/cicd/
 
-      #- name: Execute remote commands
-      #  run: |
-      #    ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "fuser -k 8080/tcp || true"
-      #    ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "nohup java -jar ~/cicd/*.jar > ~/cicd/app.log 2>&1 &"
-
       - name: Execute remote commands
         run: |
-          ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "
-            set -e
-            fuser -k 8080/tcp || true
-            : > ~/cicd/app.log
-            nohup java -jar ~/cicd/*.jar > ~/cicd/app.log 2>&1 < /dev/null &
-            sleep 5
-            echo '=== PS ==='
-            pgrep -af 'java -jar' || true
-            echo '=== APP.LOG ==='
-            cat ~/cicd/app.log || true
-          "
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "fuser -k 8080/tcp || true"
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SERVER_IP }} "nohup java -jar ~/cicd/*.jar > ~/cicd/app.log 2>&1 &"
 
 #      - name: Restart MySQL via systemd
 #        run: |
