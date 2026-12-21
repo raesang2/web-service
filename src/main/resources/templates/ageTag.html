@@ -655,9 +655,10 @@
             </div>
 
             <div class="rules-box">
-                <strong>🍲 떡국</strong>: 나이 +1~2살 (나이가 많을수록 이동 속도가 느려집니다)<br>
+                <strong>🍲 떡국</strong>: 나이 +1살 (나이가 많을수록 이동 속도가 느려집니다)<br>
+                <strong>🏛️ 중앙 랜드마크</strong>: 터치 시 <strong>+5살</strong> (재생성 쿨타임 18초)<br>
                 <strong>🛼 스케이트</strong>: 이동 속도 부스트 &amp; 지형 저항 완화<br>
-                <strong>⚔️ 나이 뺏기</strong>: 나이가 많은 쪽이 적은 쪽의 나이를 뺏어옵니다.<br>
+                <strong>⚔️ 나이 뺏기</strong>: 나이가 많은 쪽(또는 동갑 가위바위보 승자)이 상대 나이를 <strong>전량</strong> 뺏어옵니다.<br>
                 <strong>✊✌️✋ 동갑 승부</strong>: 같은 나이끼리 만나면 <strong>가위바위보 팝업</strong>으로 승부!<br>
                 <strong>🏆 승리 조건</strong>: <strong>목표 나이</strong> 도달 즉시 우승, 시간 종료 시 <strong>최고 나이</strong> 우승!
             </div>
@@ -777,6 +778,7 @@
                 seoul: {
                     id: 'seoul',
                     name: '서울',
+                    centerLandmark: { label: 'N서울타워', emoji: '🗼', r: 64 },
                     ground: '#162436',
                     accent: '#38bdf8',
                     riverY: 160,
@@ -796,6 +798,7 @@
                 daejeon: {
                     id: 'daejeon',
                     name: '대전',
+                    centerLandmark: { label: '한빛탑', emoji: '🚀', r: 64 },
                     ground: '#172926',
                     accent: '#34d399',
                     riverY: -90,
@@ -814,6 +817,7 @@
                 busan: {
                     id: 'busan',
                     name: '부산',
+                    centerLandmark: { label: '광안대교', emoji: '🌉', r: 64 },
                     ground: '#152538',
                     accent: '#22d3ee',
                     riverY: 360,
@@ -832,6 +836,7 @@
                 jeju: {
                     id: 'jeju',
                     name: '제주',
+                    centerLandmark: { label: '한라산', emoji: '⛰️', r: 64 },
                     ground: '#1c2620',
                     accent: '#fb923c',
                     riverY: 420,
@@ -851,6 +856,7 @@
                 jeonju: {
                     id: 'jeonju',
                     name: '전주',
+                    centerLandmark: { label: '전동성당', emoji: '⛪', r: 64 },
                     ground: '#242318',
                     accent: '#facc15',
                     riverY: -180,
@@ -868,6 +874,7 @@
                 gangneung: {
                     id: 'gangneung',
                     name: '강릉',
+                    centerLandmark: { label: '경포대', emoji: '🏯', r: 64 },
                     ground: '#14272c',
                     accent: '#2dd4bf',
                     riverY: 120,
@@ -885,6 +892,7 @@
                 suwon: {
                     id: 'suwon',
                     name: '수원',
+                    centerLandmark: { label: '팔달문', emoji: '🏰', r: 64 },
                     ground: '#192634',
                     accent: '#60a5fa',
                     riverY: -140,
@@ -902,6 +910,7 @@
                 yongin: {
                     id: 'yongin',
                     name: '용인',
+                    centerLandmark: { label: '에버랜드', emoji: '🎡', r: 64 },
                     ground: '#172a22',
                     accent: '#4ade80',
                     riverY: 140,
@@ -919,6 +928,7 @@
                 goyang: {
                     id: 'goyang',
                     name: '고양',
+                    centerLandmark: { label: '호수공원', emoji: '🌷', r: 64 },
                     ground: '#241d2e',
                     accent: '#f472b6',
                     riverY: 210,
@@ -936,6 +946,7 @@
                 incheon: {
                     id: 'incheon',
                     name: '인천',
+                    centerLandmark: { label: '인천대교', emoji: '⚓', r: 64 },
                     ground: '#142336',
                     accent: '#38bdf8',
                     riverY: 320,
@@ -953,6 +964,7 @@
                 pangyo: {
                     id: 'pangyo',
                     name: '성남판교',
+                    centerLandmark: { label: '판교타워', emoji: '⚡', r: 64 },
                     ground: '#152236',
                     accent: '#38bdf8',
                     riverY: 60,
@@ -970,6 +982,7 @@
                 gyeongju: {
                     id: 'gyeongju',
                     name: '경주',
+                    centerLandmark: { label: '첨성대', emoji: '👑', r: 64 },
                     ground: '#242016',
                     accent: '#fbbf24',
                     riverY: 180,
@@ -1025,6 +1038,15 @@
             // Active interactive RPS state
             let activeRpsDuel = null;
             let rpsCloseTimer = null;
+            let centerLandmarkAvailableAt = 0;
+            const CENTER_LANDMARK_COOLDOWN_MS = 18000;
+
+            // Hand-holding state (same-age party/link)
+            const HAND_HOLD_RADIUS = 115;
+            const HAND_HOLD_DURATION_MS = 14000;
+            let handHoldLinks = {}; // { [playerId]: { partnerId, expiresAt } }
+            let handHoldCooldownUntil = {}; // { [playerId]: timestamp }
+            let nearbySameAgeTarget = null;
 
             const keysPressed = new Set();
             const joyState = {
@@ -1090,11 +1112,23 @@
                 return Math.min(44, 18 + Math.sqrt(safeAge) * 3.1);
             }
 
+            function getHandHoldPartnerId() {
+                return null;
+            }
+
+            function getEffectiveAge(player) {
+                return player ? (player.age || 1) : 1;
+            }
+
+            function breakHandHold() {}
+            function activateHandHold() { return false; }
+            function requestHandHoldWithNearby() {}
+
             // Smooth age-based movement speed scaling: younger players are nimble, older players move slower
             function getAgeScaledSpeed(age, hasSkate) {
                 const safeAge = Math.max(1, age || 1);
                 const baseSpeed = 270;
-                const ageFactor = Math.max(0.52, 1 - (safeAge - 1) * 0.015);
+                const ageFactor = Math.max(0.35, 1 - (safeAge - 1) * 0.032);
                 const skateFactor = hasSkate ? 1.38 : 1.0;
                 return baseSpeed * ageFactor * skateFactor;
             }
@@ -1314,11 +1348,11 @@
                     a.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
                     b.clashImmuneUntil = now + CLASH_IMMUNITY_MS;
                     if (aWins) {
-                        const stolen = Math.max(1, Math.floor((b.age || 1) * 0.5) + 1);
+                        const stolen = Math.max(1, b.age || 1);
                         a.age += stolen;
                         b.age = Math.max(1, (b.age || 1) - stolen);
                     } else if (bWins) {
-                        const stolen = Math.max(1, Math.floor((a.age || 1) * 0.5) + 1);
+                        const stolen = Math.max(1, a.age || 1);
                         b.age += stolen;
                         a.age = Math.max(1, (a.age || 1) - stolen);
                     }
@@ -1570,6 +1604,9 @@
                 players = {};
                 remoteTargets = {};
                 items = [];
+                handHoldLinks = {};
+                handHoldCooldownUntil = {};
+                centerLandmarkAvailableAt = 0;
                 roundRemaining = ROUND_DURATION_SEC;
                 roundEnded = false;
                 winReason = '';
@@ -1585,7 +1622,7 @@
                     const botColor = PLAYER_COLORS[(i + 1) % PLAYER_COLORS.length];
                     players[bId] = createPlayer(bId, botName, true, botColor);
                 }
-                spawnItems(45);
+                spawnItems(8);
             }
 
             function stepHostSimulation(dt) {
@@ -1649,14 +1686,28 @@
 
                     const hasSkate = p.skateUntil > now;
                     const terrain = getTerrainModifier(p.x, p.y, hasSkate);
-                    const ageScaledSpeed = getAgeScaledSpeed(p.age, hasSkate);
-                    const speed = ageScaledSpeed * terrain.speedMult;
+                    const ageScaledSpeed = getAgeScaledSpeed(p.age || 1, hasSkate);
+                    const botSpeedMult = p.isBot ? 0.7 : 1.0;
+                    const speed = ageScaledSpeed * terrain.speedMult * botSpeedMult;
 
-                    const nx = p.x + (p.dirX * speed + terrain.driftX) * dt;
-                    const ny = p.y + (p.dirY * speed + terrain.driftY) * dt;
-                    const clamped = clampToWorld(nx, ny, getPlayerRadius(p.age));
+                    const moveX = p.dirX;
+                    const moveY = p.dirY;
+
+                    const nx = p.x + (moveX * speed + terrain.driftX) * dt;
+                    const ny = p.y + (moveY * speed + terrain.driftY) * dt;
+                    const clamped = clampToWorld(nx, ny, getPlayerRadius(p.age || 1));
                     p.x = clamped.x;
                     p.y = clamped.y;
+
+                    const centerLm = currentRegion && currentRegion.centerLandmark;
+                    if (centerLm && now >= centerLandmarkAvailableAt) {
+                        const distCenter = Math.hypot(p.x, p.y);
+                        if (distCenter <= centerLm.r + getPlayerRadius(p.age) * 0.5) {
+                            p.age = (p.age || 1) + 5;
+                            centerLandmarkAvailableAt = now + CENTER_LANDMARK_COOLDOWN_MS;
+                            showToast(`🏛️ ${centerLm.label} 터치! ${p.name} 나이 +5살!`);
+                        }
+                    }
 
                     const pRad = getPlayerRadius(p.age);
                     for (let j = items.length - 1; j >= 0; j--) {
@@ -1666,8 +1717,7 @@
                                 p.skateUntil = now + 6000;
                                 if (p.id === myId) showToast('🛼 롤러스케이트 가속!');
                             } else {
-                                const bonusAge = Math.random() < 0.25 ? 2 : 1;
-                                p.age = (p.age || 1) + bonusAge;
+                                p.age = (p.age || 1) + 1;
                             }
                             items.splice(j, 1);
                         }
@@ -1684,17 +1734,18 @@
                         const b = pList[j];
                         if (b.respawnUntil > now || isPlayerInDuel(b.id)) continue;
 
+                        if (getHandHoldPartnerId(a.id, now) === b.id) continue;
                         const dist = Math.hypot(a.x - b.x, a.y - b.y);
                         const minDist = getPlayerRadius(a.age) + getPlayerRadius(b.age) - 4;
                         if (dist < minDist) {
                             if ((a.age || 1) > (b.age || 1)) {
-                                const stolen = Math.max(1, Math.floor((b.age || 1) * 0.6));
+                                const stolen = Math.max(1, b.age || 1);
                                 a.age += stolen;
                                 b.respawnUntil = now + 2400;
                                 if (a.id === myId) showToast(`⚔️ ${b.name}의 나이 ${stolen}살을 뺏었습니다!`);
                                 if (b.id === myId) showToast(`💦 ${a.name}에게 나이 ${stolen}살을 뺏겼습니다!`);
                             } else if ((b.age || 1) > (a.age || 1)) {
-                                const stolen = Math.max(1, Math.floor((a.age || 1) * 0.6));
+                                const stolen = Math.max(1, a.age || 1);
                                 b.age += stolen;
                                 a.respawnUntil = now + 2400;
                                 if (b.id === myId) showToast(`⚔️ ${a.name}의 나이 ${stolen}살을 뺏었습니다!`);
@@ -1710,7 +1761,7 @@
                 }
 
                 if (checkImmediateTargetAgeVictory()) return;
-                if (items.length < 36) spawnItems(45);
+                if (items.length < 5) spawnItems(8);
             }
 
             // =========================================================================
@@ -1741,6 +1792,15 @@
                 if (isHost) {
                     if (msg.type === 'INPUT' && msg.senderId) {
                         handleGuestInput(msg.senderId, msg.dirX, msg.dirY, msg.name);
+                    } else if (msg.type === 'handhold-req' && msg.senderId && msg.targetId) {
+                        const a = players[msg.senderId];
+                        const b = players[msg.targetId];
+                        if (a && b && Math.hypot(a.x - b.x, a.y - b.y) <= HAND_HOLD_RADIUS + 40) {
+                            activateHandHold(a, b, Date.now());
+                        }
+                    } else if (msg.type === 'handhold-break' && msg.playerId) {
+                        breakHandHold(msg.playerId, Date.now(), '👋 손을 놓았습니다.');
+                        sendNetworkPacket({ type: 'handhold-break', playerId: msg.playerId });
                     } else if (msg.type === 'rps-choice' && activeRpsDuel && msg.duelId === activeRpsDuel.duelId) {
                         if (msg.playerId === activeRpsDuel.p1Id && activeRpsDuel.p1Choice === null) {
                             activeRpsDuel.p1Choice = msg.hand;
@@ -1772,6 +1832,17 @@
                         }
                     } else if (msg.type === 'rps-result') {
                         applyRpsResultToLocalModal(msg);
+                    } else if (msg.type === 'handhold-link' && msg.p1Id && msg.p2Id) {
+                        const exp = msg.expiresAt || (Date.now() + HAND_HOLD_DURATION_MS);
+                        handHoldLinks[msg.p1Id] = { partnerId: msg.p2Id, expiresAt: exp };
+                        handHoldLinks[msg.p2Id] = { partnerId: msg.p1Id, expiresAt: exp };
+                        if (msg.p1Id === myId || msg.p2Id === myId) {
+                            const otherId = msg.p1Id === myId ? msg.p2Id : msg.p1Id;
+                            const other = players[otherId];
+                            showToast(`🤝 ${other ? other.name : '상대'}과(와) 손잡기!`);
+                        }
+                    } else if (msg.type === 'handhold-break' && msg.playerId) {
+                        breakHandHold(msg.playerId, Date.now(), '👋 손을 놓았습니다.');
                     }
                 }
             }
@@ -1823,8 +1894,16 @@
                         im: (p.clashImmuneUntil || 0) > now ? 1 : 0
                     };
                 }
+                const activeLinks = {};
+                for (const [pid, link] of Object.entries(handHoldLinks)) {
+                    if (link && link.expiresAt > now) {
+                        activeLinks[pid] = [link.partnerId, link.expiresAt];
+                    }
+                }
                 return {
                     type: 'SNAPSHOT',
+                    centerLandmarkAvailableAt,
+                    handHoldLinks: activeLinks,
                     regionId: currentRegion.id,
                     targetAge,
                     rem: Math.ceil(roundRemaining),
@@ -1865,6 +1944,18 @@
                 }
                 if (Number.isFinite(snap.rem)) {
                     roundRemaining = snap.rem;
+                }
+                if (Number.isFinite(snap.centerLandmarkAvailableAt)) {
+                    centerLandmarkAvailableAt = snap.centerLandmarkAvailableAt;
+                }
+                if (snap.handHoldLinks && typeof snap.handHoldLinks === 'object') {
+                    const nextLinks = {};
+                    for (const [pid, pair] of Object.entries(snap.handHoldLinks)) {
+                        if (Array.isArray(pair) && pair[0] && pair[1] > Date.now()) {
+                            nextLinks[pid] = { partnerId: pair[0], expiresAt: pair[1] };
+                        }
+                    }
+                    handHoldLinks = nextLinks;
                 }
 
                 const incoming = snap.players || {};
@@ -2023,6 +2114,11 @@
                 players = {};
                 remoteTargets = {};
                 items = [];
+                handHoldLinks = {};
+                handHoldCooldownUntil = {};
+                centerLandmarkAvailableAt = 0;
+                const hhBtn = document.getElementById('handHoldBtn');
+                if (hhBtn) hhBtn.style.display = 'none';
                 hudOverlay.style.display = 'none';
                 gameCanvas.style.display = 'none';
                 resultModal.style.display = 'none';
@@ -2116,7 +2212,7 @@
                     const now = Date.now();
                     if (me) {
                         const mod = getTerrainModifier(me.x, me.y, me.skateUntil > now);
-                        const speedPct = Math.round(Math.max(52, 100 - ((me.age || 1) - 1) * 1.5));
+                        const speedPct = Math.round(Math.max(35, 100 - ((me.age || 1) - 1) * 3.2));
                         terrainEl.textContent = `${currentRegion.name} · ${mod.zoneName} · 속도 ${speedPct}%`;
                     } else {
                         terrainEl.textContent = `${currentRegion.name}`;
@@ -2483,6 +2579,33 @@
 
                 drawRegionLandmarks(reg);
 
+                // Center Landmark (+5 age on touch)
+                if (reg.centerLandmark) {
+                    const clm = reg.centerLandmark;
+                    const ready = now >= centerLandmarkAvailableAt;
+                    const remSec = Math.max(0, Math.ceil((centerLandmarkAvailableAt - now) / 1000));
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(0, 0, clm.r, 0, Math.PI * 2);
+                    ctx.fillStyle = ready ? 'rgba(250, 204, 21, 0.22)' : 'rgba(100, 116, 139, 0.2)';
+                    ctx.fill();
+                    ctx.lineWidth = ready ? 3 : 2;
+                    ctx.strokeStyle = ready ? '#fde047' : 'rgba(148, 163, 184, 0.5)';
+                    ctx.setLineDash(ready ? [] : [6, 6]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.font = '26px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(clm.emoji || '🏛️', 0, -8);
+
+                    ctx.fillStyle = ready ? '#fef08a' : '#cbd5e1';
+                    ctx.font = '800 12px Inter, sans-serif';
+                    ctx.fillText(ready ? `${clm.label} (+5살)` : `${clm.label} (${remSec}s)`, 0, 18);
+                    ctx.restore();
+                }
+
                 // Items (Tteokguk bowl & Roller skate)
                 for (let i = 0; i < items.length; i++) {
                     const it = items[i];
@@ -2625,6 +2748,13 @@
                         Math.PI * 2
                     );
                     ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+                    ctx.fill();
+                }
+
+                if (reg.centerLandmark) {
+                    ctx.beginPath();
+                    ctx.arc(mcx, mcy, Math.max(5, (reg.centerLandmark.r / WORLD_RADIUS) * mRad), 0, Math.PI * 2);
+                    ctx.fillStyle = now >= centerLandmarkAvailableAt ? 'rgba(250, 204, 21, 0.55)' : 'rgba(148, 163, 184, 0.35)';
                     ctx.fill();
                 }
 
@@ -2784,6 +2914,11 @@
                 const leaveBtn = document.getElementById('leaveRoomBtn');
                 if (leaveBtn) {
                     leaveBtn.addEventListener('click', exitToLobby);
+                }
+
+                const handHoldBtn = document.getElementById('handHoldBtn');
+                if (handHoldBtn) {
+                    handHoldBtn.addEventListener('click', requestHandHoldWithNearby);
                 }
 
                 document.querySelectorAll('.rps-choice-btn').forEach((btn) => {
